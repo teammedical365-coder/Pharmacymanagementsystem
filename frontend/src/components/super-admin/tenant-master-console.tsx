@@ -823,50 +823,58 @@ export function TenantMasterConsole({
   return (
     <div className="centraladmin-page">
       <div className="centraladmin-container space-y-6">
-        {/* Top Breadcrumb + Header */}
-        <div className="space-y-4">
-          <Link
-            href="/super-admin/tenants"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Back to Tenants</span>
-          </Link>
+        {/* HMS Organization Profile Hero Banner */}
+        <div className="h-detail-hero-banner space-y-4">
+          {/* Top Pill + Back Button */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-[11px] font-bold text-sky-700">
+              <Building2 className="h-3.5 w-3.5" />
+              <span>Organization Profile</span>
+            </span>
 
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3.5">
+            <Link
+              href="/super-admin/tenants"
+              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-950"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Back to Tenants</span>
+            </Link>
+          </div>
+
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex items-center gap-4 min-w-0">
               <BrandMark
                 displayName={tenant.branding.displayName}
                 logoUrl={tenant.branding.logoUrl}
                 size="lg"
               />
-              <div>
+              <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <h1 className="text-2xl font-semibold tracking-tight text-slate-950">
+                  <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 truncate">
                     {tenant.name}
                   </h1>
                   <StatusBadge value={tenant.plan} showDot={false} />
                   <StatusBadge value={tenant.status} />
                 </div>
-                <div className="mt-1.5 flex flex-wrap items-center gap-3">
+                <div className="mt-2 flex flex-wrap items-center gap-3">
                   <TenantPortalPill
                     slug={tenant.subdomain || tenant.slug}
                     customDomain={tenant.customDomain}
                   />
-                  <span className="text-xs text-slate-500">
+                  <span className="inline-flex items-center rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-xs font-semibold text-slate-600">
                     {usage.totalBranches} outlet(s)
                   </span>
                 </div>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               {tenant.status === "ACTIVE" ? (
                 <button
                   type="button"
                   disabled={impersonatingKey === "HQ"}
                   onClick={() => void handleImpersonate()}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand-primary)] px-4 py-2 text-xs font-medium text-white shadow-2xs hover:opacity-95 disabled:opacity-60"
+                  className="cad-btn-primary"
                 >
                   {impersonatingKey === "HQ" ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -882,7 +890,7 @@ export function TenantMasterConsole({
                   type="button"
                   disabled={updatingStatus}
                   onClick={() => void handleChangeTenantStatus("ACTIVE")}
-                  className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-medium text-emerald-700 hover:bg-emerald-100"
+                  className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-100"
                 >
                   Reactivate Tenant
                 </button>
@@ -895,7 +903,7 @@ export function TenantMasterConsole({
                       setLockReasonInput("");
                       setStatusModalTarget("SUSPENDED");
                     }}
-                    className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100"
                   >
                     Suspend
                   </button>
@@ -906,7 +914,7 @@ export function TenantMasterConsole({
                       setLockReasonInput("");
                       setStatusModalTarget("LOCKED");
                     }}
-                    className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-medium text-rose-700 hover:bg-rose-100"
+                    className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100"
                   >
                     Lock Account
                   </button>
@@ -916,7 +924,7 @@ export function TenantMasterConsole({
               <button
                 type="button"
                 onClick={() => setDeleteConfirmOpen(true)}
-                className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-3 py-2 text-xs font-medium text-rose-700 hover:bg-rose-50"
+                className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50"
                 title="Delete Tenant"
               >
                 <Trash2 className="h-3.5 w-3.5" />
@@ -926,7 +934,7 @@ export function TenantMasterConsole({
           </div>
 
           {tenant.status !== "ACTIVE" && tenant.lockReason ? (
-            <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-900">
+            <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-xs text-amber-900">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
               <div>
                 <span className="font-semibold">
@@ -945,34 +953,40 @@ export function TenantMasterConsole({
           ) : null}
         </div>
 
-        {/* 3 Focused Horizontal Tabs */}
-        <div className="border-b border-slate-200/70">
-          <nav className="-mb-px flex gap-6 overflow-x-auto text-sm">
-            {(
-              [
-                { id: "overview", label: "Overview & Controls" },
-                {
-                  id: "outlets",
-                  label: `Sub-Outlets & Staff (${branches.length})`,
-                },
-                { id: "branding", label: "White-Label Branding" },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={cn(
-                  "whitespace-nowrap border-b-2 py-3 text-xs font-medium transition",
-                  activeTab === tab.id
-                    ? "border-[var(--brand-primary)] text-slate-950"
-                    : "border-transparent text-slate-500 hover:text-slate-800"
-                )}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </nav>
+        {/* HMS Multi-Colored Pill Tab Bar (Strictly 3 Tabs) */}
+        <div className="cad-tabs-scroll-wrapper">
+          {(
+            [
+              {
+                id: "overview",
+                label: "Overview & Controls",
+                theme: "tab-theme-blue",
+              },
+              {
+                id: "outlets",
+                label: `Sub-Outlets & Staff (${branches.length})`,
+                theme: "tab-theme-teal",
+              },
+              {
+                id: "branding",
+                label: "White-Label Branding",
+                theme: "tab-theme-purple",
+              },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={cn(
+                "cad-tab-pill",
+                tab.theme,
+                activeTab === tab.id && "active"
+              )}
+            >
+              <span>{tab.label}</span>
+            </button>
+          ))}
         </div>
 
         {/* TAB 1: OVERVIEW & CONTROLS */}
@@ -981,7 +995,7 @@ export function TenantMasterConsole({
             <div className="grid gap-6 lg:grid-cols-12">
               <form
                 onSubmit={handleSaveSubscription}
-                className="space-y-5 rounded-xl border border-slate-200/70 bg-white p-6 lg:col-span-8"
+                className="space-y-5 rounded-[18px] border border-[#dbeafe] bg-white p-6 shadow-xs lg:col-span-8"
               >
                 <div>
                   <h2 className="text-sm font-semibold text-slate-950">
@@ -1063,8 +1077,8 @@ export function TenantMasterConsole({
               </form>
 
               <div className="space-y-4 lg:col-span-4">
-                <div className="rounded-xl border border-slate-200/70 bg-white p-6 space-y-4">
-                  <h3 className="text-sm font-semibold text-slate-950">
+                <div className="rounded-[18px] border border-[#dbeafe] bg-white p-6 shadow-xs space-y-4">
+                  <h3 className="text-sm font-bold text-slate-950">
                     Sub-Outlet Capacity
                   </h3>
                   <div>
@@ -1076,7 +1090,7 @@ export function TenantMasterConsole({
                     </div>
                     <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
                       <div
-                        className="h-full rounded-full bg-[var(--brand-primary)] transition-all"
+                        className="h-full rounded-full bg-blue-600 transition-all"
                         style={{ width: `${quotaPct}%` }}
                       />
                     </div>
@@ -1089,8 +1103,8 @@ export function TenantMasterConsole({
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-slate-200/70 bg-white p-6 space-y-2 text-xs">
-                  <h3 className="text-sm font-semibold text-slate-950">
+                <div className="rounded-[18px] border border-[#dbeafe] bg-white p-6 shadow-xs space-y-2 text-xs">
+                  <h3 className="text-sm font-bold text-slate-950">
                     Metadata
                   </h3>
                   <div className="flex justify-between text-slate-500 pt-1">
@@ -1140,7 +1154,7 @@ export function TenantMasterConsole({
                   return (
                     <div
                       key={mod.key}
-                      className="flex items-center justify-between gap-4 rounded-xl border border-slate-200/70 bg-white p-4"
+                      className="flex items-center justify-between gap-4 rounded-[16px] border border-[#dbeafe] bg-white p-4 shadow-2xs transition hover:border-blue-300"
                     >
                       <div>
                         <p className="text-xs font-semibold text-slate-950">
@@ -1200,10 +1214,10 @@ export function TenantMasterConsole({
             ) : null}
 
             {/* Outlets Table */}
-            <section className="overflow-hidden rounded-xl border border-slate-200/70 bg-white">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/70 px-6 py-4">
+            <section className="h-detail-table-card">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4 bg-white">
                 <div>
-                  <h2 className="text-sm font-semibold text-slate-950">
+                  <h2 className="text-sm font-bold text-slate-950">
                     Pharmacy Outlets ({branches.length})
                   </h2>
                   <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
@@ -1214,7 +1228,7 @@ export function TenantMasterConsole({
                 <button
                   type="button"
                   onClick={openCreateOutletModal}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand-primary)] px-3.5 py-2 text-xs font-semibold text-white hover:opacity-95"
+                  className="cad-btn-primary"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Create Sub-Outlet</span>
@@ -1230,8 +1244,8 @@ export function TenantMasterConsole({
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="border-b border-slate-200/70 bg-slate-50/70 font-medium text-slate-500">
+                  <table className="h-detail-staff-table w-full text-left text-xs">
+                    <thead>
                       <tr>
                         <th className="px-5 py-3">Outlet</th>
                         <th className="px-5 py-3">GSTIN / Licenses</th>
@@ -1356,11 +1370,11 @@ export function TenantMasterConsole({
             </section>
 
             {/* Staff & Users Section */}
-            <section className="overflow-hidden rounded-xl border border-slate-200/70 bg-white">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/70 px-6 py-4">
+            <section className="h-detail-table-card">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4 bg-white">
                 <div>
-                  <h2 className="text-sm font-semibold text-slate-950">
-                    Staff & Users ({users.length})
+                  <h2 className="text-sm font-bold text-slate-950">
+                    Staff &amp; Users ({users.length})
                   </h2>
                   <p className="mt-0.5 text-xs text-slate-500">
                     Assign outlet managers, pharmacists, cashiers, or HQ admins.
@@ -1375,7 +1389,7 @@ export function TenantMasterConsole({
                       value={staffSearch}
                       onChange={(e) => setStaffSearch(e.target.value)}
                       placeholder="Filter users..."
-                      className="rounded-lg border border-slate-200 bg-white py-1.5 pl-8 pr-3 text-xs text-slate-900 focus:border-[var(--brand-primary)] focus:outline-none"
+                      className="rounded-xl border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
                     />
                   </div>
 
@@ -1383,7 +1397,7 @@ export function TenantMasterConsole({
                     value={staffBranchFilter}
                     onChange={(e) => setStaffBranchFilter(e.target.value)}
                     aria-label="Filter users by branch"
-                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700"
+                    className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700"
                   >
                     <option value="ALL">All Outlets</option>
                     {branches.map((b) => (
@@ -1396,7 +1410,7 @@ export function TenantMasterConsole({
                   <button
                     type="button"
                     onClick={openAddStaffModal}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-slate-950 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-slate-950 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-800"
                   >
                     <UserPlus className="h-3.5 w-3.5" />
                     <span>Add Staff</span>
@@ -1410,8 +1424,8 @@ export function TenantMasterConsole({
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="border-b border-slate-200/70 bg-slate-50/70 font-medium text-slate-500">
+                  <table className="h-detail-staff-table w-full text-left text-xs">
+                    <thead>
                       <tr>
                         <th className="px-5 py-3">User</th>
                         <th className="px-5 py-3">Role</th>
@@ -1432,8 +1446,21 @@ export function TenantMasterConsole({
                               {u.email}
                             </div>
                           </td>
-                          <td className="px-5 py-3.5 font-mono text-slate-700">
-                            {u.role}
+                          <td className="px-5 py-3.5">
+                            <span
+                              className={cn(
+                                "inline-block rounded-md border px-2 py-0.5 text-[10.5px] font-extrabold uppercase tracking-wide",
+                                u.role === "HQ_ADMIN"
+                                  ? "border-indigo-200 bg-indigo-50 text-indigo-700"
+                                  : u.role === "BRANCH_MANAGER"
+                                    ? "border-blue-200 bg-blue-50 text-blue-700"
+                                    : u.role === "PHARMACIST"
+                                      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                      : "border-amber-200 bg-amber-50 text-amber-800"
+                              )}
+                            >
+                              {u.role.replace(/_/g, " ")}
+                            </span>
                           </td>
                           <td className="px-5 py-3.5 text-slate-600">
                             {u.branchCode
@@ -1484,7 +1511,7 @@ export function TenantMasterConsole({
           <div className="grid gap-6 lg:grid-cols-12">
             <form
               onSubmit={handleSaveBranding}
-              className="space-y-5 rounded-xl border border-slate-200/70 bg-white p-6 text-xs lg:col-span-8"
+              className="space-y-5 rounded-[18px] border border-[#dbeafe] bg-white p-6 text-xs shadow-xs lg:col-span-8"
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -1663,7 +1690,7 @@ export function TenantMasterConsole({
             </form>
 
             {/* Live Preview Badge Card */}
-            <div className="rounded-xl border border-slate-200/70 bg-white p-6 space-y-4 lg:col-span-4">
+            <div className="rounded-[18px] border border-[#dbeafe] bg-white p-6 shadow-xs space-y-4 lg:col-span-4">
               <h3 className="text-sm font-semibold text-slate-950">
                 Live Portal Preview
               </h3>
@@ -1719,7 +1746,7 @@ export function TenantMasterConsole({
 
         {/* Create / Edit Sub-Outlet Modal */}
         {outletModalOpen ? (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/35 p-4">
+          <div className="hms-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4">
             <div className="flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
               <div className="flex items-center justify-between border-b border-slate-200/70 px-5 py-4">
                 <h2 className="text-sm font-semibold text-slate-950">
@@ -1949,7 +1976,7 @@ export function TenantMasterConsole({
 
         {/* Add / Edit Staff Modal */}
         {staffModalOpen ? (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/35 p-4">
+          <div className="hms-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4">
             <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-xl">
               <div className="flex items-center justify-between border-b border-slate-200/70 px-5 py-4">
                 <h2 className="text-sm font-semibold text-slate-950">
@@ -2088,7 +2115,7 @@ export function TenantMasterConsole({
 
         {/* Status Reason Modal */}
         {statusModalTarget ? (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/35 p-4">
+          <div className="hms-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4">
             <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-xl">
               <div className="flex items-center justify-between border-b border-slate-200/70 px-5 py-4">
                 <h2 className="text-sm font-semibold text-slate-950">
@@ -2158,7 +2185,7 @@ export function TenantMasterConsole({
 
         {/* Delete Tenant Confirmation Modal */}
         {deleteConfirmOpen ? (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <div className="hms-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4">
             <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-xl">
               <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
                 <h2 className="text-sm font-semibold text-rose-700">

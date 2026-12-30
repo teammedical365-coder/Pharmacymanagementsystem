@@ -183,7 +183,7 @@ export function PharmacyVendorsPanel() {
         <button
           type="button"
           onClick={openAddModal}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700"
+          className="btn-pharma-primary"
         >
           <Plus className="h-4 w-4" />
           Add Vendor
@@ -221,7 +221,7 @@ export function PharmacyVendorsPanel() {
       </div>
 
       {/* Vendors Table */}
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+      <section className="pharma-table-card">
         {loading ? (
           <div className="flex items-center justify-center gap-2 py-12 text-xs text-slate-500">
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -333,7 +333,7 @@ export function PharmacyVendorsPanel() {
 
       {/* Add / Edit Vendor Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+        <div className="hms-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
               <h2 className="text-sm font-bold text-slate-900">
@@ -449,7 +449,7 @@ export function PharmacyVendorsPanel() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                  className="btn-pharma-primary"
                 >
                   {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   {editingId ? "Save Changes" : "Create Vendor"}

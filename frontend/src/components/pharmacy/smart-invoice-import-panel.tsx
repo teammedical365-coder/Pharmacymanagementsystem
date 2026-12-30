@@ -498,14 +498,14 @@ export function SmartInvoiceImportPanel({
               type="button"
               disabled={!selectedFile || uploading}
               onClick={() => void runUpload(false)}
-              className="inline-flex items-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-sky-700 disabled:opacity-50"
+              className="btn-pharma-sky"
             >
               {uploading ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <FileText className="h-4 w-4" />
               )}
-              Extract & Review Invoice
+              Extract &amp; Review Invoice
             </button>
           </div>
         </div>
@@ -513,13 +513,13 @@ export function SmartInvoiceImportPanel({
 
       {/* Stage 2: Processing */}
       {stage === "processing" && (
-        <div className="flex flex-col items-center justify-center rounded-xl border border-sky-200 bg-white py-12 text-center">
-          <Loader2 className="h-8 w-8 animate-spin text-sky-600 mb-3" />
-          <p className="text-sm font-semibold text-slate-900">
+        <div className="sii-processing-card py-12">
+          <Loader2 className="h-8 w-8 animate-spin text-sky-600 mb-1" />
+          <p className="text-sm font-bold text-slate-900">
             Parsing invoice table coordinates and GST slabs...
           </p>
-          <p className="text-xs text-slate-500 mt-1">
-            Matching vendor format and validating batch, expiry & rate columns
+          <p className="text-xs text-slate-500">
+            Matching vendor format and validating batch, expiry &amp; rate columns
           </p>
         </div>
       )}
@@ -543,13 +543,13 @@ export function SmartInvoiceImportPanel({
           )}
 
           {/* Invoice Metadata Card */}
-          <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+          <div className="sii-meta-panel">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
               <div className="flex items-center gap-2 text-xs">
-                <span className="rounded-full bg-sky-50 border border-sky-200 px-2.5 py-0.5 font-semibold text-sky-800">
+                <span className="sii-badge sii-badge-info">
                   Confidence: {extractionMeta?.overallConfidence ?? 0}%
                 </span>
-                <span className="text-slate-500">
+                <span className="text-slate-500 font-medium">
                   Method: {extractionMeta?.method || "native_coordinates"} ·{" "}
                   {extractionMeta?.pageCount || 1} page(s)
                 </span>
@@ -1016,7 +1016,7 @@ export function SmartInvoiceImportPanel({
                 type="button"
                 disabled={importing || includedCount === 0}
                 onClick={() => void handleBulkImport()}
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50"
+                className="btn-pharma-primary"
               >
                 {importing ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -1041,9 +1041,7 @@ export function SmartInvoiceImportPanel({
                   Invoice Bulk Import Complete
                 </h4>
                 <p className="text-xs text-slate-600">
-                  {importSummary.importedCount} imported ·{" "}
-                  {importSummary.skippedCount} skipped ·{" "}
-                  {importSummary.failedCount} failed validation
+                  Summary of imported, skipped, and validation-flagged rows
                 </p>
               </div>
             </div>
@@ -1051,10 +1049,31 @@ export function SmartInvoiceImportPanel({
             <button
               type="button"
               onClick={resetPanel}
-              className="rounded-xl bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-700"
+              className="btn-pharma-sky"
             >
               Upload Another PDF Invoice
             </button>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3">
+            <div className="sii-stat-box ok">
+              <span className="text-[11px] font-bold uppercase">Imported</span>
+              <strong className="text-xl font-extrabold tabular-nums">
+                {importSummary.importedCount}
+              </strong>
+            </div>
+            <div className="sii-stat-box skip">
+              <span className="text-[11px] font-bold uppercase">Skipped</span>
+              <strong className="text-xl font-extrabold tabular-nums">
+                {importSummary.skippedCount}
+              </strong>
+            </div>
+            <div className="sii-stat-box fail">
+              <span className="text-[11px] font-bold uppercase">Failed</span>
+              <strong className="text-xl font-extrabold tabular-nums">
+                {importSummary.failedCount}
+              </strong>
+            </div>
           </div>
 
           {importSummary.failedRows.length > 0 && (
@@ -1105,7 +1124,7 @@ export function SmartInvoiceImportPanel({
 
       {/* Inline PDF Viewer Modal */}
       {showPdfModal && pdfPreviewUrl && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+        <div className="hms-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="flex h-[88vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
               <h4 className="text-sm font-bold text-slate-900">

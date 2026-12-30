@@ -495,7 +495,7 @@ export function PharmacyInventoryPanel() {
               setShowSmartImport((p) => !p);
               setShowManualForm(false);
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-sky-700"
+            className="btn-pharma-sky"
           >
             <FileSpreadsheet className="h-4 w-4" />
             <span>
@@ -506,7 +506,7 @@ export function PharmacyInventoryPanel() {
           <button
             type="button"
             onClick={openAddManual}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700"
+            className="btn-pharma-primary"
           >
             <Plus className="h-4 w-4" />
             <span>Manual Add</span>
@@ -518,16 +518,16 @@ export function PharmacyInventoryPanel() {
               setConsumeItemId(items.find((i) => i.stock > 0)?.id || "");
               setConsumeModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-100"
           >
-            <ClipboardList className="h-4 w-4 text-amber-600" />
+            <ClipboardList className="h-4 w-4 text-rose-600" />
             <span>Log Consumption</span>
           </button>
 
           <button
             type="button"
             onClick={() => void openConsumptionHistory()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50"
           >
             <History className="h-4 w-4 text-slate-500" />
             <span>Logs</span>
@@ -958,7 +958,7 @@ export function PharmacyInventoryPanel() {
             <button
               type="submit"
               disabled={savingItem}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2 font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+              className="btn-pharma-primary"
             >
               {savingItem && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               {editingId ? "Update Batch" : "Save Medicine"}
@@ -1034,9 +1034,9 @@ export function PharmacyInventoryPanel() {
               key={f.id}
               type="button"
               onClick={() => setFilterMode(f.id)}
-              className={`rounded-lg border px-3 py-1.5 font-semibold transition ${
+              className={`rounded-full border px-3.5 py-1.5 font-bold transition ${
                 filterMode === f.id
-                  ? "border-emerald-600 bg-emerald-600 text-white"
+                  ? "border-emerald-600 bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-xs"
                   : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
               }`}
             >
@@ -1047,7 +1047,7 @@ export function PharmacyInventoryPanel() {
       </div>
 
       {/* Inventory Table */}
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+      <section className="pharma-table-card">
         {loading ? (
           <div className="flex items-center justify-center gap-2 py-12 text-xs text-slate-500">
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -1085,7 +1085,16 @@ export function PharmacyInventoryPanel() {
                   const packs = Math.floor(item.stock / ups);
                   const loose = item.stock % ups;
                   return (
-                    <tr key={item.id} className="hover:bg-slate-50/70">
+                    <tr
+                      key={item.id}
+                      className={
+                        exp.kind === "expired" && item.stock > 0
+                          ? "bg-rose-50/45 border-l-4 border-l-rose-500 hover:bg-rose-50/70"
+                          : exp.kind === "expiring" && item.stock > 0
+                            ? "bg-amber-50/40 border-l-4 border-l-amber-500 hover:bg-amber-50/65"
+                            : "hover:bg-emerald-50/35"
+                      }
+                    >
                       <td className="px-4 py-3">
                         <p className="font-semibold text-slate-900">
                           {item.name}
@@ -1184,7 +1193,7 @@ export function PharmacyInventoryPanel() {
 
       {/* Quick Add Vendor Modal */}
       {showVendorModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+        <div className="hms-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl space-y-4 text-xs">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-sm font-bold text-slate-900">Quick Add Vendor</h3>
@@ -1260,7 +1269,7 @@ export function PharmacyInventoryPanel() {
 
       {/* Consumption Modal */}
       {consumeModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+        <div className="hms-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl space-y-4 text-xs">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-sm font-bold text-slate-900">
@@ -1365,7 +1374,7 @@ export function PharmacyInventoryPanel() {
 
       {/* Consumption History Modal */}
       {historyOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+        <div className="hms-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="flex max-h-[82vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
               <h3 className="text-sm font-bold text-slate-900">

@@ -398,16 +398,16 @@ export function PharmacyDashboardBilling() {
           <button
             type="button"
             onClick={openBillingSettingsModal}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50"
           >
-            <Settings className="h-4 w-4 text-slate-500" />
+            <Settings className="h-4 w-4 text-teal-600" />
             <span>Reg No. / GSTIN / DL</span>
           </button>
 
           <button
             type="button"
             onClick={openNewBillModal}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700"
+            className="btn-pharma-primary"
           >
             <Plus className="h-4 w-4" />
             <span>New Walk-In Prescription Bill</span>
@@ -521,10 +521,12 @@ export function PharmacyDashboardBilling() {
           <WeeklyFsdaExportBar scope="pharmacy" mode="billing" />
 
           {/* Recent Walk-In Prescription Bills */}
-          <section className="no-print overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+          <section className="no-print pharma-table-card">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4 bg-white">
               <div className="flex items-center gap-2">
-                <Receipt className="h-4 w-4 text-emerald-600" />
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <Receipt className="h-4 w-4" />
+                </span>
                 <h2 className="text-sm font-bold text-slate-900">
                   Recent Walk-In Prescription Bills
                 </h2>
@@ -537,7 +539,7 @@ export function PharmacyDashboardBilling() {
                   value={billSearch}
                   onChange={(e) => setBillSearch(e.target.value)}
                   placeholder="Search bill no, patient, doctor..."
-                  className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-3 py-1.5 text-xs focus:bg-white focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-3 py-2 text-xs focus:border-emerald-600 focus:bg-white focus:outline-none"
                 />
               </div>
             </div>
@@ -623,7 +625,7 @@ export function PharmacyDashboardBilling() {
 
       {/* New Walk-In Prescription Bill Modal */}
       {billingModalOpen && (
-        <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+        <div className="no-print hms-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
               <div>
@@ -957,14 +959,14 @@ export function PharmacyDashboardBilling() {
                 <button
                   type="submit"
                   disabled={submittingBill || cart.length === 0}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2.5 font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                  className="btn-pharma-primary"
                 >
                   {submittingBill ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
                     <IndianRupee className="h-4 w-4" />
                   )}
-                  Generate & Print Bill
+                  Generate &amp; Print Bill
                 </button>
               </div>
             </form>
@@ -974,7 +976,7 @@ export function PharmacyDashboardBilling() {
 
       {/* Printable GST Invoice Modal */}
       {printBill && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 print:static print:bg-white print:p-0">
+        <div className="hms-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4 print:static print:bg-white print:p-0 print:backdrop-blur-none">
           <div className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl print:max-h-none print:shadow-none print:rounded-none">
             <div className="no-print flex items-center justify-between border-b border-slate-200 px-5 py-3">
               <span className="text-sm font-bold text-slate-900">
@@ -1000,10 +1002,13 @@ export function PharmacyDashboardBilling() {
             </div>
 
             <div className="overflow-y-auto p-6 space-y-4 text-xs text-slate-900">
-              <div className="border-b border-slate-200 pb-4 text-center">
-                <h2 className="text-lg font-extrabold text-slate-900">
+              <div className="border-b-2 border-teal-600 pb-4 text-center">
+                <h2 className="text-lg font-extrabold tracking-wide text-blue-900 uppercase">
                   {branding.displayName} — {printBill.branchSnapshot.name}
                 </h2>
+                <p className="mt-0.5 text-[11px] font-semibold text-slate-500">
+                  Pharmacy &amp; Dispensary Section
+                </p>
                 {printBill.branchSnapshot.address && (
                   <p className="text-slate-600 mt-0.5">
                     {printBill.branchSnapshot.address}
@@ -1117,7 +1122,7 @@ export function PharmacyDashboardBilling() {
 
       {/* GSTIN / DL Settings Modal */}
       {settingsOpen && (
-        <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+        <div className="no-print hms-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl space-y-4 text-xs">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-sm font-bold text-slate-900">

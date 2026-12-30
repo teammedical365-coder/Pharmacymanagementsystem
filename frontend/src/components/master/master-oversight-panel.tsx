@@ -276,15 +276,15 @@ export function MasterOversightPanel() {
         onBranchChange={setExportBranchId}
       />
 
-      {/* Navigation Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2 text-xs">
+      {/* HMS Colored Navigation Tab Pills */}
+      <div className="cad-tabs-scroll-wrapper text-xs">
         {(
           [
-            { id: "summary", label: "Outlet Comparison", icon: BarChart3 },
-            { id: "collections", label: "Collections & Profit", icon: Wallet },
-            { id: "inventory", label: "Network Stocks", icon: Boxes },
-            { id: "bills", label: "All Sales Bills", icon: Receipt },
-            { id: "purchases", label: "Purchase Invoices", icon: FileText },
+            { id: "summary", label: "Outlet Comparison", icon: BarChart3, theme: "tab-theme-teal" },
+            { id: "collections", label: "Collections & Profit", icon: Wallet, theme: "tab-theme-blue" },
+            { id: "inventory", label: "Network Stocks", icon: Boxes, theme: "tab-theme-purple" },
+            { id: "bills", label: "All Sales Bills", icon: Receipt, theme: "tab-theme-teal" },
+            { id: "purchases", label: "Purchase Invoices", icon: FileText, theme: "tab-theme-blue" },
           ] as const
         ).map((item) => {
           const Icon = item.icon;
@@ -293,11 +293,7 @@ export function MasterOversightPanel() {
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 font-semibold ${
-                tab === item.id
-                  ? "bg-sky-100 text-sky-800"
-                  : "text-slate-600 hover:bg-slate-100"
-              }`}
+              className={`cad-tab-pill ${item.theme} ${tab === item.id ? "active" : ""}`}
             >
               <Icon className="h-4 w-4" />
               <span>{item.label}</span>
@@ -366,7 +362,7 @@ export function MasterOversightPanel() {
           </section>
 
           {/* Per-Outlet Breakdown */}
-          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+          <section className="pharma-table-card">
             <div className="border-b border-slate-200 px-5 py-3.5">
               <h3 className="text-sm font-bold text-slate-900">
                 Outlet-by-Outlet Performance
@@ -478,7 +474,7 @@ export function MasterOversightPanel() {
           </section>
 
           {collectionsData.branchBreakdown && (
-            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
+            <section className="pharma-table-card p-5 space-y-3">
               <h3 className="text-sm font-bold text-slate-900">
                 Collections by Outlet
               </h3>
@@ -537,7 +533,7 @@ export function MasterOversightPanel() {
             </select>
           </div>
 
-          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+          <section className="pharma-table-card">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
@@ -601,7 +597,7 @@ export function MasterOversightPanel() {
             />
           </div>
 
-          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+          <section className="pharma-table-card">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
@@ -653,7 +649,7 @@ export function MasterOversightPanel() {
         </div>
       ) : (
         /* Purchase Invoices Across Outlets */
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+        <section className="pharma-table-card">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
@@ -715,7 +711,7 @@ export function MasterOversightPanel() {
       )}
 
       {pdfBlobUrl && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+        <div className="hms-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="flex h-[88vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
               <h4 className="text-sm font-bold text-slate-900">{pdfTitle}</h4>

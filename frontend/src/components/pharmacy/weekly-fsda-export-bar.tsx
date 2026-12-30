@@ -204,35 +204,26 @@ export function WeeklyFsdaExportBar({
     (hasBranchSelector && (!activeBranchId || branches.length === 0));
 
   return (
-    <div className="no-print rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs space-y-2.5 text-xs">
-      {/* Top Row: Heading + Selected Branch Badge & Branch Selector */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-1.5 font-semibold text-slate-900">
-            <FileSpreadsheet className="h-4 w-4 text-teal-600" />
+    <div className="no-print rounded-2xl border border-teal-200/70 bg-white/95 px-4 py-3 shadow-xs backdrop-blur-sm space-y-2 text-xs">
+      {/* Single-Row Desktop Alignment */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 xl:flex-nowrap">
+        {/* Left: Heading + Single-Branch Dropdown */}
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 font-bold text-slate-900 whitespace-nowrap">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <FileSpreadsheet className="h-3.5 w-3.5" />
+            </span>
             <span>{headingTitle}</span>
           </div>
-          {selectedBranch ? (
-            <span className="inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-sky-800">
-              {selectedBranch.code} · {selectedBranch.name}
-            </span>
-          ) : null}
-        </div>
 
-        {hasBranchSelector ? (
-          <div className="flex items-center gap-2">
-            <label
-              htmlFor="weekly-export-branch-select"
-              className="font-semibold text-slate-600 whitespace-nowrap"
-            >
-              Branch:
-            </label>
+          {hasBranchSelector ? (
             <select
               id="weekly-export-branch-select"
+              aria-label="Export Branch"
               value={activeBranchId}
               disabled={branches.length === 0}
               onChange={(e) => handleBranchSelect(e.target.value)}
-              className="min-w-[210px] rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 disabled:bg-slate-50 disabled:text-slate-400"
+              className="max-w-[205px] rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-800 focus:border-emerald-600 focus:bg-white focus:outline-none disabled:opacity-60"
             >
               {branches.length === 0 ? (
                 <option value="">No branches available</option>
@@ -244,28 +235,26 @@ export function WeeklyFsdaExportBar({
                 ))
               )}
             </select>
-          </div>
-        ) : null}
-      </div>
+          ) : null}
+        </div>
 
-      {/* Controls Row: Presets + Date Range + Compact Export Buttons */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-2.5">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+        {/* Center: Week Presets + Date Range */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5">
             {(
               [
                 { id: "this", label: "This Week" },
                 { id: "last", label: "Last Week" },
-                { id: "prev2", label: "Previous Week" },
+                { id: "prev2", label: "Prev Week" },
               ] as const
             ).map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => applyPreset(item.id)}
-                className={`whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                className={`whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
                   preset === item.id
-                    ? "bg-white text-slate-900 shadow-2xs"
+                    ? "bg-white text-emerald-700 shadow-2xs"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
@@ -275,7 +264,7 @@ export function WeeklyFsdaExportBar({
           </div>
 
           <div className="flex items-center gap-1.5">
-            <CalendarRange className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+            <CalendarRange className="h-3.5 w-3.5 shrink-0 text-teal-600" />
             <input
               type="date"
               aria-label="Week Start"
@@ -284,7 +273,7 @@ export function WeeklyFsdaExportBar({
                 setPreset("custom");
                 setWeekStart(e.target.value);
               }}
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11.5px] tabular-nums"
+              className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11.5px] font-medium tabular-nums focus:border-emerald-600 focus:outline-none"
             />
             <span className="text-slate-400">to</span>
             <input
@@ -295,18 +284,19 @@ export function WeeklyFsdaExportBar({
                 setPreset("custom");
                 setWeekEnd(e.target.value);
               }}
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11.5px] tabular-nums"
+              className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11.5px] font-medium tabular-nums focus:border-emerald-600 focus:outline-none"
             />
           </div>
         </div>
 
+        {/* Right: Export Action Buttons */}
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           {mode === "inventory" || mode === "both" ? (
             <button
               type="button"
               disabled={exportDisabled}
               onClick={() => void handleDownload("inventory")}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
+              className="btn-pharma-sky !py-1.5 !px-3 !rounded-xl !text-[11.5px]"
             >
               {downloadingType === "inventory" ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -322,7 +312,7 @@ export function WeeklyFsdaExportBar({
               type="button"
               disabled={exportDisabled}
               onClick={() => void handleDownload("billing")}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="btn-pharma-primary !py-1.5 !px-3 !rounded-xl !text-[11.5px]"
             >
               {downloadingType === "billing" ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

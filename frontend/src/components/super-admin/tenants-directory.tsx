@@ -14,6 +14,8 @@ import {
   ChevronRight,
   Eye,
   EyeOff,
+  LayoutGrid,
+  List,
   Loader2,
   Plus,
   Search,
@@ -140,6 +142,7 @@ export function TenantsDirectory({
   const [loadingList, setLoadingList] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
   const [impersonatingId, setImpersonatingId] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
 
   // 3-Step Onboarding Wizard Modal state
   const [modalOpen, setModalOpen] = useState(initialOpenNew);
@@ -161,7 +164,7 @@ export function TenantsDirectory({
     "ENTERPRISE"
   );
   const [maxSubBranches, setMaxSubBranches] = useState(5);
-  const [primaryColor, setPrimaryColor] = useState("#0F766E");
+  const [primaryColor, setPrimaryColor] = useState("#0d9488");
 
   // Step 2: Main Branch & HQ Admin
   const [branchName, setBranchName] = useState("");
@@ -197,7 +200,7 @@ export function TenantsDirectory({
     setCustomDomain("");
     setPlan("ENTERPRISE");
     setMaxSubBranches(5);
-    setPrimaryColor("#0F766E");
+    setPrimaryColor("#0d9488");
     setBranchName("");
     setBranchCode("HQ-01");
     setPharmacyRegNo("");
@@ -436,11 +439,11 @@ export function TenantsDirectory({
         <div className="cad-header-row">
           <div className="flex items-center gap-3.5 min-w-0">
             <div className="cad-title-icon-box">
-              <ShieldCheck className="h-6 w-6 text-sky-600" />
+              <ShieldCheck className="h-6 w-6 text-blue-600" />
             </div>
             <div>
               <h1 className="cad-main-title">Master Pharmacy Tenants</h1>
-              <p className="mt-0.5 text-sm text-slate-600">
+              <p className="mt-0.5 text-sm font-medium text-slate-600">
                 Provision tenant portals with auto-generated localhost/subdomain URLs, quotas, and modules.
               </p>
             </div>
@@ -449,18 +452,18 @@ export function TenantsDirectory({
           <button
             type="button"
             onClick={openNewTenantWizard}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--brand-primary)] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:opacity-95"
+            className="cad-btn-primary"
           >
             <Plus className="h-4 w-4" />
             <span>New Tenant</span>
           </button>
         </div>
 
-      {/* Filter Bar */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      {/* HMS Filter Bar */}
+      <div className="cad-hospital-filter-bar">
         <form
           onSubmit={handleSearchSubmit}
-          className="flex flex-1 items-center gap-2 max-w-md"
+          className="flex flex-1 items-center gap-2 min-w-[260px] max-w-md"
         >
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -469,20 +472,20 @@ export function TenantsDirectory({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search name, subdomain, or domain..."
-              className="w-full rounded-lg border border-slate-200/80 bg-white py-2 pl-9 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[var(--brand-primary)] focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none"
             />
           </div>
           <button
             type="submit"
             disabled={loadingList}
-            className="rounded-lg border border-slate-200/80 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="cad-btn-secondary !py-2 !px-3.5"
           >
             Search
           </button>
         </form>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex rounded-lg border border-slate-200/70 bg-white p-0.5">
+          <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5">
             {(["ALL", "ACTIVE", "SUSPENDED", "LOCKED"] as const).map((s) => (
               <button
                 key={s}
@@ -492,10 +495,10 @@ export function TenantsDirectory({
                   void loadTenants(1, search, s, planFilter);
                 }}
                 className={cn(
-                  "rounded-md px-3 py-1 text-xs font-medium transition",
+                  "rounded-lg px-3 py-1.5 text-xs font-bold transition",
                   statusFilter === s
-                    ? "bg-slate-100 text-slate-950"
-                    : "text-slate-500 hover:text-slate-900"
+                    ? "bg-slate-900 text-white shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
                 )}
               >
                 {s === "ALL" ? "All" : s.charAt(0) + s.slice(1).toLowerCase()}
@@ -511,13 +514,44 @@ export function TenantsDirectory({
               void loadTenants(1, search, statusFilter, nextPlan);
             }}
             aria-label="Filter by plan"
-            className="rounded-lg border border-slate-200/80 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-[var(--brand-primary)] focus:outline-none"
+            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 focus:border-blue-600 focus:outline-none"
           >
             <option value="ALL">All Plans</option>
             <option value="STARTER">Starter</option>
             <option value="GROWTH">Growth</option>
             <option value="ENTERPRISE">Enterprise</option>
           </select>
+
+          <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode("cards")}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold transition",
+                viewMode === "cards"
+                  ? "bg-white text-blue-700 shadow-2xs"
+                  : "text-slate-500 hover:text-slate-900"
+              )}
+              title="Card grid view"
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span>Cards</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("table")}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold transition",
+                viewMode === "table"
+                  ? "bg-white text-blue-700 shadow-2xs"
+                  : "text-slate-500 hover:text-slate-900"
+              )}
+              title="Table view"
+            >
+              <List className="h-3.5 w-3.5" />
+              <span>Table</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -528,16 +562,16 @@ export function TenantsDirectory({
         </div>
       ) : null}
 
-      {/* Tenants Table */}
-      <section className="overflow-hidden rounded-xl border border-slate-200/70 bg-white">
+      {/* Tenants Cards Grid / Table */}
+      <section className="space-y-4">
         {loadingList && tenants.length === 0 ? (
-          <div className="py-12 text-center text-xs text-slate-500">
+          <div className="rounded-2xl border border-slate-200 bg-white py-12 text-center text-xs text-slate-500">
             Loading pharmacy tenants...
           </div>
         ) : tenants.length === 0 ? (
-          <div className="px-6 py-16 text-center">
-            <Building2 className="mx-auto h-8 w-8 text-slate-300" />
-            <h3 className="mt-3 text-sm font-semibold text-slate-950">
+          <div className="rounded-2xl border border-blue-200 bg-white px-6 py-16 text-center shadow-xs">
+            <Building2 className="mx-auto h-9 w-9 text-slate-300" />
+            <h3 className="mt-3 text-sm font-bold text-slate-950">
               {search || statusFilter !== "ALL" || planFilter !== "ALL"
                 ? "No matching pharmacy tenants"
                 : "No pharmacy tenants provisioned"}
@@ -557,7 +591,7 @@ export function TenantsDirectory({
                     setPlanFilter("ALL");
                     void loadTenants(1, "", "ALL", "ALL");
                   }}
-                  className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  className="cad-btn-secondary"
                 >
                   Clear Filters
                 </button>
@@ -565,93 +599,191 @@ export function TenantsDirectory({
               <button
                 type="button"
                 onClick={openNewTenantWizard}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand-primary)] px-4 py-2 text-xs font-medium text-white shadow-2xs hover:opacity-95"
+                className="cad-btn-primary"
               >
                 <Plus className="h-4 w-4" />
-                Create First Pharmacy Tenant
+                <span>Create First Pharmacy Tenant</span>
               </button>
             </div>
           </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200/70 bg-slate-50/70 text-xs font-medium text-slate-500">
-                <tr>
-                  <th className="px-6 py-3">Pharmacy & Domain</th>
-                  <th className="px-6 py-3">Plan</th>
-                  <th className="px-6 py-3">Branches</th>
-                  <th className="px-6 py-3">Modules</th>
-                  <th className="px-6 py-3">Status</th>
-                  <th className="px-6 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {tenants.map((tenant) => (
-                  <tr key={tenant.id} className="hover:bg-slate-50/60">
-                    <td className="px-6 py-4 space-y-1.5">
-                      <div>
+        ) : viewMode === "cards" ? (
+          <div className="cad-hospitals-grid">
+            {tenants.map((tenant) => (
+              <div key={tenant.id} className="cad-hospital-card">
+                <div>
+                  <div className="flex items-start justify-between gap-3 mb-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="cad-hospital-logo-box">
+                        {tenant.branding?.logoUrl &&
+                        tenant.branding.logoUrl !== "/medical365-logo.png" ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={tenant.branding.logoUrl}
+                            alt={tenant.name}
+                            className="h-full w-full object-contain p-1"
+                          />
+                        ) : (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src="/medical365-icon.png"
+                            alt={tenant.name}
+                            className="h-full w-full object-contain p-1.5"
+                          />
+                        )}
+                      </div>
+                      <div className="min-w-0">
                         <Link
                           href={`/super-admin/tenants/${tenant.id}`}
-                          className="font-semibold text-slate-950 hover:text-[var(--brand-primary)]"
+                          className="block truncate text-sm font-extrabold text-slate-900 hover:text-blue-600"
                         >
                           {tenant.name}
                         </Link>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                          <StatusBadge value={tenant.plan} showDot={false} />
+                          <StatusBadge value={tenant.status} />
+                        </div>
                       </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 text-xs text-slate-600 mb-4">
+                    <div className="flex items-center justify-between rounded-lg bg-slate-50 px-2.5 py-1.5 border border-slate-100 tabular-nums">
+                      <span>Outlets</span>
+                      <strong className="text-slate-900">
+                        {tenant.totalBranches} ({tenant.subBranchCount}/
+                        {tenant.maxSubBranches} sub)
+                      </strong>
+                    </div>
+                    <div className="flex items-center justify-between rounded-lg bg-slate-50 px-2.5 py-1.5 border border-slate-100 tabular-nums">
+                      <span>Modules &amp; Staff</span>
+                      <strong className="text-slate-900">
+                        {tenant.enabledModulesCount}/{tenant.totalModulesCount}{" "}
+                        · {tenant.activeUserCount} users
+                      </strong>
+                    </div>
+                    <div className="pt-1">
                       <TenantPortalPill
                         slug={tenant.subdomain || tenant.slug}
                         customDomain={tenant.customDomain}
                       />
-                    </td>
-                    <td className="px-6 py-4">
-                      <StatusBadge value={tenant.plan} showDot={false} />
-                    </td>
-                    <td className="px-6 py-4 text-xs text-slate-600 tabular-nums">
-                      <span className="font-medium text-slate-900">
-                        {tenant.totalBranches}
-                      </span>{" "}
-                      ({tenant.subBranchCount}/{tenant.maxSubBranches} sub)
-                    </td>
-                    <td className="px-6 py-4 text-xs text-slate-600 tabular-nums">
-                      {tenant.enabledModulesCount} / {tenant.totalModulesCount}
-                    </td>
-                    <td className="px-6 py-4">
-                      <StatusBadge value={tenant.status} />
-                    </td>
-                    <td className="px-6 py-4 text-right">
-                      <div className="inline-flex items-center justify-end gap-2">
-                        {tenant.status === "ACTIVE" ? (
-                          <button
-                            type="button"
-                            disabled={impersonatingId === tenant.id}
-                            onClick={() => void handleImpersonateHq(tenant.id)}
-                            className="inline-flex items-center gap-1 rounded-md border border-slate-200/80 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-                          >
-                            {impersonatingId === tenant.id ? (
-                              <Loader2 className="h-3 w-3 animate-spin" />
-                            ) : (
-                              <UserCheck className="h-3 w-3 text-slate-500" />
-                            )}
-                            <span>Impersonate</span>
-                          </button>
-                        ) : null}
-                        <Link
-                          href={`/super-admin/tenants/${tenant.id}`}
-                          className="inline-flex items-center gap-1 rounded-md border border-slate-200/80 bg-white px-2.5 py-1 text-xs font-medium text-slate-900 hover:bg-slate-50"
-                        >
-                          <span>Manage</span>
-                          <ArrowRight className="h-3 w-3" />
-                        </Link>
-                      </div>
-                    </td>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border-t border-slate-100 pt-3 flex items-center justify-between gap-2">
+                  {tenant.status === "ACTIVE" ? (
+                    <button
+                      type="button"
+                      disabled={impersonatingId === tenant.id}
+                      onClick={() => void handleImpersonateHq(tenant.id)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-100 disabled:opacity-60"
+                    >
+                      {impersonatingId === tenant.id ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <UserCheck className="h-3.5 w-3.5" />
+                      )}
+                      <span>Impersonate</span>
+                    </button>
+                  ) : (
+                    <span className="text-[11px] font-semibold text-slate-400">
+                      Portal {tenant.status.toLowerCase()}
+                    </span>
+                  )}
+
+                  <Link
+                    href={`/super-admin/tenants/${tenant.id}`}
+                    className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800 ml-auto"
+                  >
+                    <span>Manage</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="h-detail-table-card">
+            <div className="overflow-x-auto">
+              <table className="h-detail-staff-table w-full text-left text-sm">
+                <thead>
+                  <tr>
+                    <th className="px-6 py-3">Pharmacy &amp; Domain</th>
+                    <th className="px-6 py-3">Plan</th>
+                    <th className="px-6 py-3">Branches</th>
+                    <th className="px-6 py-3">Modules</th>
+                    <th className="px-6 py-3">Status</th>
+                    <th className="px-6 py-3 text-right">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-slate-100 bg-white">
+                  {tenants.map((tenant) => (
+                    <tr key={tenant.id} className="hover:bg-sky-50/40">
+                      <td className="px-6 py-4 space-y-1.5">
+                        <div>
+                          <Link
+                            href={`/super-admin/tenants/${tenant.id}`}
+                            className="font-bold text-slate-900 hover:text-blue-600"
+                          >
+                            {tenant.name}
+                          </Link>
+                        </div>
+                        <TenantPortalPill
+                          slug={tenant.subdomain || tenant.slug}
+                          customDomain={tenant.customDomain}
+                        />
+                      </td>
+                      <td className="px-6 py-4">
+                        <StatusBadge value={tenant.plan} showDot={false} />
+                      </td>
+                      <td className="px-6 py-4 text-xs text-slate-600 tabular-nums">
+                        <span className="font-bold text-slate-900">
+                          {tenant.totalBranches}
+                        </span>{" "}
+                        ({tenant.subBranchCount}/{tenant.maxSubBranches} sub)
+                      </td>
+                      <td className="px-6 py-4 text-xs text-slate-600 tabular-nums">
+                        {tenant.enabledModulesCount} / {tenant.totalModulesCount}
+                      </td>
+                      <td className="px-6 py-4">
+                        <StatusBadge value={tenant.status} />
+                      </td>
+                      <td className="px-6 py-4 text-right">
+                        <div className="inline-flex items-center justify-end gap-2">
+                          {tenant.status === "ACTIVE" ? (
+                            <button
+                              type="button"
+                              disabled={impersonatingId === tenant.id}
+                              onClick={() => void handleImpersonateHq(tenant.id)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700 hover:bg-blue-100 disabled:opacity-60"
+                            >
+                              {impersonatingId === tenant.id ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : (
+                                <UserCheck className="h-3 w-3" />
+                              )}
+                              <span>Impersonate</span>
+                            </button>
+                          ) : null}
+                          <Link
+                            href={`/super-admin/tenants/${tenant.id}`}
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-900 hover:bg-slate-50"
+                          >
+                            <span>Manage</span>
+                            <ArrowRight className="h-3 w-3" />
+                          </Link>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
 
         {pagination.totalPages > 1 ? (
-          <div className="flex items-center justify-between border-t border-slate-200/70 px-6 py-3 text-xs text-slate-500">
+          <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-6 py-3 text-xs text-slate-500">
             <span>
               Page {pagination.page} of {pagination.totalPages} (
               {pagination.total} tenants)
@@ -661,7 +793,7 @@ export function TenantsDirectory({
                 type="button"
                 disabled={pagination.page <= 1 || loadingList}
                 onClick={() => void loadTenants(pagination.page - 1)}
-                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
                 Prev
@@ -670,7 +802,7 @@ export function TenantsDirectory({
                 type="button"
                 disabled={pagination.page >= pagination.totalPages || loadingList}
                 onClick={() => void loadTenants(pagination.page + 1)}
-                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
               >
                 Next
                 <ChevronRight className="h-3.5 w-3.5" />
@@ -682,7 +814,7 @@ export function TenantsDirectory({
 
       {/* Clean 3-Step Onboarding Wizard Modal */}
       {modalOpen ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/35 p-4 backdrop-blur-[1px]">
+        <div className="hms-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-slate-200/70 px-6 py-4">

@@ -35,7 +35,7 @@ export default async function LockedPage({ searchParams }: LockedPageProps) {
   const querySupportPhone = pickParam(params.supportPhone).trim();
 
   const tenantContext = await getRequestTenantContext();
-  const { branding, tenant } = tenantContext;
+  const { branding, tenant, whiteLabelActive } = tenantContext;
 
   const liveTenantStatus =
     scope === "tenant" && tenant && tenant.status !== "ACTIVE"
@@ -56,25 +56,51 @@ export default async function LockedPage({ searchParams }: LockedPageProps) {
   const supportPhone = querySupportPhone || branding.supportPhone || "";
   const title = SCOPE_TITLES[scope] ?? SCOPE_TITLES.tenant;
   const isSuspended = status === "SUSPENDED";
+  const hasCustomLogo =
+    whiteLabelActive &&
+    Boolean(branding.logoUrl) &&
+    branding.logoUrl !== "/medical365-logo.png";
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex flex-col items-center justify-center px-4 py-12">
-      <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-7 sm:p-9 shadow-xs">
+    <div
+      className="min-h-screen flex flex-col items-center justify-center px-4 py-12"
+      style={{
+        background:
+          "linear-gradient(135deg, #f0fdf9 0%, #e0f2fe 50%, #fdf2f8 100%)",
+      }}
+    >
+      <div className="w-full max-w-lg rounded-[24px] border border-slate-200/80 bg-white/95 p-7 sm:p-9 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.12)] backdrop-blur-md">
         <div className="flex items-center justify-between gap-4 border-b border-slate-100 pb-5">
-          <div className="flex items-center gap-3">
-            <BrandMark
-              displayName={branding.displayName}
-              logoUrl={branding.logoUrl}
-              size="md"
-            />
-            <div>
-              <p className="text-sm font-semibold text-slate-900">
-                {branding.displayName}
-              </p>
-              <p className="text-xs font-mono text-slate-500">
-                {tenant?.subdomain || tenantContext.host}
-              </p>
-            </div>
+          <div className="flex items-center gap-3 min-w-0">
+            {hasCustomLogo ? (
+              <>
+                <BrandMark
+                  displayName={branding.displayName}
+                  logoUrl={branding.logoUrl}
+                  size="md"
+                />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold text-slate-900">
+                    {branding.displayName}
+                  </p>
+                  <p className="truncate text-xs font-mono text-slate-500">
+                    {tenant?.subdomain || tenantContext.host}
+                  </p>
+                </div>
+              </>
+            ) : (
+              <div className="space-y-1 min-w-0">
+                <BrandMark
+                  displayName={branding.displayName}
+                  logoUrl="/medical365-logo.png"
+                  variant="full"
+                  size="sm"
+                />
+                <p className="truncate text-xs font-mono text-slate-500">
+                  {tenant?.subdomain || tenantContext.host}
+                </p>
+              </div>
+            )}
           </div>
           <StatusBadge value={status} />
         </div>
@@ -83,8 +109,8 @@ export default async function LockedPage({ searchParams }: LockedPageProps) {
           <div
             className={
               isSuspended
-                ? "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-amber-200 bg-amber-50 text-amber-700"
-                : "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-700"
+                ? "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 text-amber-700"
+                : "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-rose-200 bg-rose-50 text-rose-700"
             }
           >
             {isSuspended ? (
@@ -94,18 +120,18 @@ export default async function LockedPage({ searchParams }: LockedPageProps) {
             )}
           </div>
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Scope: {scope}
               {moduleName ? ` · ${moduleName}` : ""}
             </p>
-            <h1 className="mt-1 text-lg font-semibold text-slate-900">
+            <h1 className="mt-1 text-lg font-extrabold text-slate-900">
               {title}
             </h1>
           </div>
         </div>
 
-        <div className="mt-6 rounded-lg border border-slate-200 bg-slate-50 p-4">
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+        <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50/80 p-4">
+          <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
             <ShieldAlert className="h-4 w-4 text-slate-500" />
             <span>Enforcement Reason</span>
           </div>
@@ -115,10 +141,10 @@ export default async function LockedPage({ searchParams }: LockedPageProps) {
         </div>
 
         {supportPhone && (
-          <div className="mt-4 flex items-center justify-between rounded-lg border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600">
+          <div className="mt-4 flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600">
             <span>Support Contact</span>
-            <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900 tabular-nums">
-              <Phone className="h-3.5 w-3.5 text-brand-primary" />
+            <span className="inline-flex items-center gap-1.5 font-bold text-slate-900 tabular-nums">
+              <Phone className="h-3.5 w-3.5 text-teal-600" />
               {supportPhone}
             </span>
           </div>
@@ -127,7 +153,7 @@ export default async function LockedPage({ searchParams }: LockedPageProps) {
         <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5">
           <Link
             href="/login"
-            className="inline-flex items-center gap-2 rounded-lg bg-brand-primary px-4 py-2 text-xs font-medium text-white transition-opacity hover:opacity-95"
+            className="med-btn-primary !w-auto !py-2.5 !px-4 !text-xs !rounded-xl"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Return to Sign In</span>
@@ -135,7 +161,7 @@ export default async function LockedPage({ searchParams }: LockedPageProps) {
           <form action="/api/v1/auth/logout" method="POST">
             <button
               type="submit"
-              className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-900"
             >
               Clear Active Session
             </button>

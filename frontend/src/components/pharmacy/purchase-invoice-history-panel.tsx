@@ -170,7 +170,7 @@ export function PurchaseInvoiceHistoryPanel() {
         </span>
       </div>
 
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+      <section className="pharma-table-card">
         {loading ? (
           <div className="flex items-center justify-center gap-2 py-12 text-xs text-slate-500">
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -212,18 +212,46 @@ export function PurchaseInvoiceHistoryPanel() {
                       </p>
                     </td>
                     <td className="px-4 py-3">
-                      <p className="font-semibold text-slate-800">
-                        {inv.vendorName || "Unknown Vendor"}
-                      </p>
-                      <p className="font-mono text-[11px] text-slate-500">
-                        {inv.vendorGST || "—"}
-                      </p>
+                      <div className="flex items-center gap-2.5">
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-100 to-indigo-200 text-xs font-extrabold text-indigo-700">
+                          {(inv.vendorName || "V")[0]?.toUpperCase()}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-semibold text-slate-800 truncate">
+                            {inv.vendorName || "Unknown Vendor"}
+                          </p>
+                          <p className="font-mono text-[11px] text-slate-500">
+                            {inv.vendorGST || "—"}
+                          </p>
+                        </div>
+                      </div>
                     </td>
-                    <td className="px-4 py-3 tabular-nums">
-                      <span className="font-semibold text-slate-900">
-                        {inv.importedMedicines}
-                      </span>{" "}
-                      / {inv.totalMedicines}
+                    <td className="px-4 py-3 min-w-[135px] tabular-nums">
+                      <div className="flex justify-between text-[11px] font-bold">
+                        <span className="text-emerald-700">
+                          {inv.importedMedicines} Imported
+                        </span>
+                        <span className="text-slate-500">
+                          {inv.totalMedicines} Total
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                        <div
+                          className="h-full rounded-full bg-emerald-500"
+                          style={{
+                            width: `${
+                              inv.totalMedicines > 0
+                                ? Math.min(
+                                    100,
+                                    (inv.importedMedicines /
+                                      inv.totalMedicines) *
+                                      100
+                                  )
+                                : 0
+                            }%`,
+                          }}
+                        />
+                      </div>
                     </td>
                     <td className="px-4 py-3 tabular-nums text-slate-600">
                       <p>Taxable: {formatInr(inv.taxableAmount)}</p>
@@ -286,7 +314,7 @@ export function PurchaseInvoiceHistoryPanel() {
 
       {/* Invoice Itemized Modal */}
       {detailInvoice && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+        <div className="hms-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="flex max-h-[85vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
               <div>
@@ -355,7 +383,7 @@ export function PurchaseInvoiceHistoryPanel() {
 
       {/* Inline PDF Modal */}
       {pdfBlobUrl && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+        <div className="hms-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="flex h-[88vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
               <h4 className="text-sm font-bold text-slate-900">{pdfTitle}</h4>

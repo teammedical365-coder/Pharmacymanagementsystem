@@ -191,7 +191,7 @@ export function VendorReturnsPanel() {
       {/* Create RTV Form */}
       <form
         onSubmit={handleSubmitRtv}
-        className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4 text-xs"
+        className="pharma-table-card p-5 space-y-4 text-xs"
       >
         <h2 className="text-sm font-bold text-slate-900">Create Return to Vendor</h2>
 
@@ -330,7 +330,7 @@ export function VendorReturnsPanel() {
           <button
             type="submit"
             disabled={submitting || draftItems.length === 0}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2.5 font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+            className="btn-pharma-primary"
           >
             {submitting ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -343,7 +343,7 @@ export function VendorReturnsPanel() {
       </form>
 
       {/* RTV History */}
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+      <section className="pharma-table-card">
         <div className="border-b border-slate-200 px-5 py-3.5">
           <h3 className="text-sm font-bold text-slate-900">Return History</h3>
         </div>

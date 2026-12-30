@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, ExternalLink } from "lucide-react";
+import { Check, Copy, ExternalLink, Globe } from "lucide-react";
 import { getTenantPortalUrl } from "@/lib/hostname-resolver";
 
 interface TenantPortalPillProps {
@@ -37,6 +37,7 @@ export function TenantPortalPill({
         className="h-detail-login-pill-link"
         title={`Open ${url}`}
       >
+        <Globe className="h-3 w-3 shrink-0 text-blue-600" />
         <span className="truncate max-w-[230px] font-mono text-[11.5px]">
           {url}
         </span>
@@ -45,7 +46,7 @@ export function TenantPortalPill({
       <button
         type="button"
         onClick={handleCopy}
-        className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-900"
         title="Copy Tenant URL"
       >
         {copied ? (

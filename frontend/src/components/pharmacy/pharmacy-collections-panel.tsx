@@ -84,9 +84,9 @@ export function PharmacyCollectionsPanel() {
               key={p.id}
               type="button"
               onClick={() => applyPreset(p.id)}
-              className={`rounded-lg border px-3 py-1.5 font-semibold ${
+              className={`rounded-xl border px-3 py-1.5 font-bold transition ${
                 preset === p.id
-                  ? "border-emerald-600 bg-emerald-600 text-white"
+                  ? "border-emerald-600 bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-xs"
                   : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
               }`}
             >
@@ -180,9 +180,11 @@ export function PharmacyCollectionsPanel() {
 
           {/* Bottom Split: Top Selling & Recent Transactions */}
           <div className="grid gap-5 lg:grid-cols-2">
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
+            <section className="pharma-table-card p-5 space-y-3">
               <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                <TrendingUp className="h-4 w-4 text-emerald-600" />
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <TrendingUp className="h-4 w-4" />
+                </span>
                 <h2 className="text-sm font-bold text-slate-900">
                   Top Selling Medicines
                 </h2>
@@ -198,30 +200,53 @@ export function PharmacyCollectionsPanel() {
                       <th className="py-2">Medicine</th>
                       <th className="py-2 text-right">Qty</th>
                       <th className="py-2 text-right">Revenue</th>
+                      <th className="py-2 pl-4 w-28">Volume</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {data.topSellingItems.map((it) => (
-                      <tr key={it.medicineName}>
-                        <td className="py-2.5 font-medium text-slate-900">
-                          {it.medicineName}
-                        </td>
-                        <td className="py-2.5 text-right tabular-nums">
-                          {it.quantity}
-                        </td>
-                        <td className="py-2.5 text-right font-semibold tabular-nums">
-                          {formatInr(it.totalRevenue)}
-                        </td>
-                      </tr>
-                    ))}
+                    {(() => {
+                      const maxQty =
+                        Math.max(
+                          ...data.topSellingItems.map((i) => i.quantity || 0)
+                        ) || 1;
+                      return data.topSellingItems.map((it) => {
+                        const pct = Math.min(
+                          100,
+                          Math.round(((it.quantity || 0) / maxQty) * 100)
+                        );
+                        return (
+                          <tr key={it.medicineName}>
+                            <td className="py-2.5 font-semibold text-slate-900">
+                              {it.medicineName}
+                            </td>
+                            <td className="py-2.5 text-right tabular-nums">
+                              {it.quantity}
+                            </td>
+                            <td className="py-2.5 text-right font-semibold tabular-nums">
+                              {formatInr(it.totalRevenue)}
+                            </td>
+                            <td className="py-2.5 pl-4">
+                              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                                <div
+                                  className="h-full rounded-full bg-gradient-to-r from-teal-500 to-blue-500"
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      });
+                    })()}
                   </tbody>
                 </table>
               )}
             </section>
 
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
+            <section className="pharma-table-card p-5 space-y-3">
               <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                <Wallet className="h-4 w-4 text-sky-600" />
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-50 text-sky-700 border border-sky-200">
+                  <Wallet className="h-4 w-4" />
+                </span>
                 <h2 className="text-sm font-bold text-slate-900">
                   Recent Settled Bills
                 </h2>

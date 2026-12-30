@@ -35,20 +35,41 @@ export interface TenantContextResult {
   host: string;
 }
 
+export const DEFAULT_LOGO_PATH = "/medical365-logo.png";
+export const DEFAULT_ICON_PATH = "/medical365-icon.png";
+export const DEFAULT_FAVICON_PATH = "/medical365fav.jpg";
+
 export function getDefaultPlatformName(): string {
-  return process.env.NEXT_PUBLIC_PLATFORM_NAME?.trim() || "PharmaOS";
+  return process.env.NEXT_PUBLIC_PLATFORM_NAME?.trim() || "Medical 365";
 }
 
 export function getDefaultBranding(): ResolvedBranding {
   const platformName = getDefaultPlatformName();
   return {
     displayName: platformName,
-    logoUrl: "",
-    primaryColor: "#0F766E",
-    accentColor: "#0284C7",
+    logoUrl: DEFAULT_LOGO_PATH,
+    primaryColor: "#0d9488",
+    accentColor: "#0284c7",
     invoiceFooter: "",
     supportPhone: "",
   };
+}
+
+function normalizeDisplayName(rawName: string | undefined, fallback: string): string {
+  const trimmed = (rawName ?? "").trim();
+  if (!trimmed || trimmed.toLowerCase() === "pharmaos") {
+    return fallback;
+  }
+  return trimmed;
+}
+
+function normalizeFooter(rawFooter: string | undefined): string {
+  const trimmed = (rawFooter ?? "").trim();
+  if (!trimmed) return "";
+  if (/^pharmaos\b/i.test(trimmed)) {
+    return trimmed.replace(/^pharmaos\b/i, getDefaultPlatformName());
+  }
+  return trimmed;
 }
 
 export const resolveTenantFromHost = cache(async (
@@ -78,7 +99,11 @@ export const resolveTenantFromHost = cache(async (
 
     if (result.ok && result.data) {
       const data = result.data;
-      const branding: ResolvedBranding = data.branding ?? {
+      const whiteLabelActive = Boolean(
+        data.whiteLabelActive ?? data.whiteLabelEnabled
+      );
+      const isRootDomain = Boolean(data.isRootDomain);
+      const rawBranding = data.branding ?? {
         displayName: data.displayName || fallbackBranding.displayName,
         logoUrl: data.logoUrl || "",
         primaryColor: data.primaryColor || fallbackBranding.primaryColor,
@@ -87,11 +112,36 @@ export const resolveTenantFromHost = cache(async (
         supportPhone: data.supportPhone || "",
       };
 
+      const branding: ResolvedBranding = whiteLabelActive
+        ? {
+            displayName: normalizeDisplayName(
+              rawBranding.displayName,
+              data.tenant?.name || fallbackBranding.displayName
+            ),
+            logoUrl: rawBranding.logoUrl?.trim() || DEFAULT_LOGO_PATH,
+            primaryColor:
+              rawBranding.primaryColor || fallbackBranding.primaryColor,
+            accentColor: rawBranding.accentColor || fallbackBranding.accentColor,
+            invoiceFooter: normalizeFooter(rawBranding.invoiceFooter),
+            supportPhone: rawBranding.supportPhone || "",
+          }
+        : {
+            displayName:
+              !isRootDomain && data.tenant?.name
+                ? data.tenant.name
+                : fallbackBranding.displayName,
+            logoUrl: DEFAULT_LOGO_PATH,
+            primaryColor: fallbackBranding.primaryColor,
+            accentColor: fallbackBranding.accentColor,
+            invoiceFooter: normalizeFooter(rawBranding.invoiceFooter),
+            supportPhone: rawBranding.supportPhone || "",
+          };
+
       return {
         tenant: data.tenant ?? null,
         branding,
-        isRootDomain: Boolean(data.isRootDomain),
-        whiteLabelActive: Boolean(data.whiteLabelActive ?? data.whiteLabelEnabled),
+        isRootDomain,
+        whiteLabelActive,
         tenantNotFound: Boolean(data.tenantNotFound),
         status: data.status ?? data.tenant?.status ?? "ACTIVE",
         lockReason: data.lockReason ?? data.tenant?.lockReason ?? null,
