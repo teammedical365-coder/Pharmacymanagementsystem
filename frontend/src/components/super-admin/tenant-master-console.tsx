@@ -35,6 +35,7 @@ export interface TenantDetailBranch {
   code: string;
   isMainBranch: boolean;
   status: "ACTIVE" | "SUSPENDED" | "LOCKED";
+  pharmacyRegistrationNumber?: string;
   gstin: string;
   stateCode: string;
   drugLicense20B: string;
@@ -234,6 +235,7 @@ export function TenantMasterConsole({
   const [oCode, setOCode] = useState("");
   const [oPhone, setOPhone] = useState("");
   const [oAddress, setOAddress] = useState("");
+  const [oPharmacyRegNo, setOPharmacyRegNo] = useState("");
   const [oGstin, setOGstin] = useState("");
   const [oDl20B, setODl20B] = useState("");
   const [oDl21B, setODl21B] = useState("");
@@ -564,6 +566,7 @@ export function TenantMasterConsole({
     setOCode(`BR-0${branches.length + 1}`);
     setOPhone("");
     setOAddress("");
+    setOPharmacyRegNo("");
     setOGstin("");
     setODl20B("");
     setODl21B("");
@@ -582,6 +585,7 @@ export function TenantMasterConsole({
     setOCode(b.code);
     setOPhone(b.phone || "");
     setOAddress(b.address || "");
+    setOPharmacyRegNo(b.pharmacyRegistrationNumber || "");
     setOGstin(b.gstin || "");
     setODl20B(b.drugLicense20B || "");
     setODl21B(b.drugLicense21B || "");
@@ -609,6 +613,7 @@ export function TenantMasterConsole({
               code: oCode.trim().toUpperCase(),
               phone: oPhone.trim(),
               address: oAddress.trim(),
+              pharmacyRegistrationNumber: oPharmacyRegNo.trim(),
               gstin: cleanGstin,
               drugLicense20B: oDl20B.trim().toUpperCase(),
               drugLicense21B: oDl21B.trim().toUpperCase(),
@@ -636,6 +641,7 @@ export function TenantMasterConsole({
               code: oCode.trim().toUpperCase(),
               phone: oPhone.trim(),
               address: oAddress.trim(),
+              pharmacyRegistrationNumber: oPharmacyRegNo.trim(),
               gstin: cleanGstin,
               drugLicense20B: oDl20B.trim().toUpperCase(),
               drugLicense21B: oDl21B.trim().toUpperCase(),
@@ -1263,9 +1269,13 @@ export function TenantMasterConsole({
                             ) : null}
                           </td>
                           <td className="px-5 py-4 font-mono text-[11px] text-slate-600">
+                            <div>
+                              Reg No:{" "}
+                              {b.pharmacyRegistrationNumber || "Not configured"}
+                            </div>
                             <div>GST: {b.gstin || "Not configured"}</div>
                             <div>
-                              DL: {b.drugLicense20B || "—"} /{" "}
+                              DL 20/20B: {b.drugLicense20B || "—"} · DL 21/21B:{" "}
                               {b.drugLicense21B || "—"}
                             </div>
                           </td>
@@ -1765,7 +1775,19 @@ export function TenantMasterConsole({
                   </div>
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div>
+                    <label className="block font-medium text-slate-700 mb-1">
+                      Pharmacy Registration No.
+                    </label>
+                    <input
+                      type="text"
+                      value={oPharmacyRegNo}
+                      onChange={(e) => setOPharmacyRegNo(e.target.value)}
+                      placeholder="Registration No."
+                      className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-slate-900"
+                    />
+                  </div>
                   <div>
                     <label className="block font-medium text-slate-700 mb-1">
                       Phone
@@ -1794,7 +1816,7 @@ export function TenantMasterConsole({
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <label className="block font-medium text-slate-700 mb-1">
-                      DL 20B
+                      DL 20 / 20B
                     </label>
                     <input
                       type="text"
@@ -1807,7 +1829,7 @@ export function TenantMasterConsole({
                   </div>
                   <div>
                     <label className="block font-medium text-slate-700 mb-1">
-                      DL 21B
+                      DL 21 / 21B
                     </label>
                     <input
                       type="text"

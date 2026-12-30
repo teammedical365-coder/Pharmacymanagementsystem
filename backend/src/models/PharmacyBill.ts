@@ -7,6 +7,7 @@ export interface IPharmacyBillItem {
   inventoryId: Types.ObjectId;
   medicineName: string;
   salt: string;
+  genericName: string;
   batchNumber: string;
   expiryDate: Date | null;
   hsnCode: string;
@@ -17,6 +18,9 @@ export interface IPharmacyBillItem {
   deductedStockUnits: number;
   unitRate: number;
   buyingRate: number;
+  ptr: number | null;
+  ptc: number | null;
+  mrp: number | null;
   cgstPercent: number;
   sgstPercent: number;
   gstPercent: number;
@@ -48,8 +52,11 @@ export interface IPharmacyBill extends Document {
   branchSnapshot: {
     name: string;
     code: string;
+    pharmacyRegistrationNumber: string;
     gstin: string;
     dlNumber: string;
+    drugLicense20B: string;
+    drugLicense21B: string;
     address: string;
     phone: string;
   };
@@ -70,6 +77,7 @@ const PharmacyBillItemSchema = new Schema<IPharmacyBillItem>(
     },
     medicineName: { type: String, required: true, trim: true },
     salt: { type: String, default: "", trim: true },
+    genericName: { type: String, default: "", trim: true },
     batchNumber: { type: String, default: "", trim: true },
     expiryDate: { type: Date, default: null },
     hsnCode: { type: String, default: "", trim: true },
@@ -84,6 +92,9 @@ const PharmacyBillItemSchema = new Schema<IPharmacyBillItem>(
     deductedStockUnits: { type: Number, required: true, min: 1 },
     unitRate: { type: Number, required: true, min: 0 },
     buyingRate: { type: Number, default: 0, min: 0 },
+    ptr: { type: Number, default: null, min: 0 },
+    ptc: { type: Number, default: null, min: 0 },
+    mrp: { type: Number, default: null, min: 0 },
     cgstPercent: { type: Number, default: 0, min: 0 },
     sgstPercent: { type: Number, default: 0, min: 0 },
     gstPercent: { type: Number, default: 0, min: 0 },
@@ -159,8 +170,11 @@ const PharmacyBillSchema = new Schema<IPharmacyBill>(
     branchSnapshot: {
       name: { type: String, default: "" },
       code: { type: String, default: "" },
+      pharmacyRegistrationNumber: { type: String, default: "" },
       gstin: { type: String, default: "" },
       dlNumber: { type: String, default: "" },
+      drugLicense20B: { type: String, default: "" },
+      drugLicense21B: { type: String, default: "" },
       address: { type: String, default: "" },
       phone: { type: String, default: "" },
     },

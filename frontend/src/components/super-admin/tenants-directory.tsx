@@ -166,6 +166,7 @@ export function TenantsDirectory({
   // Step 2: Main Branch & HQ Admin
   const [branchName, setBranchName] = useState("");
   const [branchCode, setBranchCode] = useState("HQ-01");
+  const [pharmacyRegNo, setPharmacyRegNo] = useState("");
   const [gstin, setGstin] = useState("");
   const [drugLicense20B, setDrugLicense20B] = useState("");
   const [drugLicense21B, setDrugLicense21B] = useState("");
@@ -199,6 +200,7 @@ export function TenantsDirectory({
     setPrimaryColor("#0F766E");
     setBranchName("");
     setBranchCode("HQ-01");
+    setPharmacyRegNo("");
     setGstin("");
     setDrugLicense20B("");
     setDrugLicense21B("");
@@ -391,6 +393,7 @@ export function TenantsDirectory({
           },
           branchName: branchName.trim(),
           branchCode: branchCode.trim().toUpperCase(),
+          pharmacyRegistrationNumber: pharmacyRegNo.trim(),
           gstin: cleanGstin,
           stateCode: derivedState,
           drugLicense20B: drugLicense20B.trim().toUpperCase(),
@@ -974,7 +977,18 @@ export function TenantsDirectory({
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                        <div>
+                          <label className="block text-xs font-medium text-slate-700">
+                            Pharmacy Registration No. (Optional)
+                          </label>
+                          <input
+                            value={pharmacyRegNo}
+                            onChange={(e) => setPharmacyRegNo(e.target.value)}
+                            placeholder="Registration No."
+                            className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-xs text-slate-900 focus:border-[var(--brand-primary)] focus:outline-none"
+                          />
+                        </div>
                         <div>
                           <label className="block text-xs font-medium text-slate-700">
                             GSTIN (Optional)
@@ -991,27 +1005,27 @@ export function TenantsDirectory({
                         </div>
                         <div>
                           <label className="block text-xs font-medium text-slate-700">
-                            DL 20B (Optional)
+                            DL 20 / 20B (Optional)
                           </label>
                           <input
                             value={drugLicense20B}
                             onChange={(e) =>
                               setDrugLicense20B(e.target.value.toUpperCase())
                             }
-                            placeholder="Wholesale DL"
+                            placeholder="Form 20 / 20B"
                             className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-xs uppercase text-slate-900 focus:border-[var(--brand-primary)] focus:outline-none"
                           />
                         </div>
                         <div>
                           <label className="block text-xs font-medium text-slate-700">
-                            DL 21B (Optional)
+                            DL 21 / 21B (Optional)
                           </label>
                           <input
                             value={drugLicense21B}
                             onChange={(e) =>
                               setDrugLicense21B(e.target.value.toUpperCase())
                             }
-                            placeholder="Retail DL"
+                            placeholder="Form 21 / 21B"
                             className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-xs uppercase text-slate-900 focus:border-[var(--brand-primary)] focus:outline-none"
                           />
                         </div>

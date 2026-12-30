@@ -3,6 +3,7 @@ export interface BillingBranchInfo {
   name: string;
   code: string;
   isMainBranch: boolean;
+  pharmacyRegistrationNumber?: string;
   gstin: string;
   dlNumber: string;
   drugLicense20B?: string;
@@ -15,7 +16,9 @@ export interface InventoryItem {
   id: string;
   name: string;
   salt: string;
+  genericName?: string;
   category: string;
+  scheduleCategory?: string;
   manufacturer: string;
   packSize: string;
   stock: number;
@@ -23,6 +26,8 @@ export interface InventoryItem {
   unitsPerStrip: number;
   buyingPrice: number;
   sellingPrice: number;
+  ptr?: number | null;
+  ptc?: number | null;
   cgstPercent: number;
   sgstPercent: number;
   hsnCode: string;
@@ -105,8 +110,11 @@ export interface PharmacyBillRecord {
   branchSnapshot: {
     name: string;
     code: string;
+    pharmacyRegistrationNumber?: string;
     gstin: string;
     dlNumber: string;
+    drugLicense20B?: string;
+    drugLicense21B?: string;
     address: string;
     phone: string;
   };
@@ -167,7 +175,9 @@ export interface PurchaseInvoiceReviewRow {
   medicineName: string;
   rawMedicineName: string;
   salt: string;
+  genericName?: string;
   category: string;
+  scheduleCategory?: string;
   manufacturer: string;
   packSize: string;
   unit: string;
@@ -180,6 +190,8 @@ export interface PurchaseInvoiceReviewRow {
   purchaseQty: number | null;
   freeQty: number;
   purchaseRate: number | null;
+  ptr?: number | null;
+  ptc?: number | null;
   mrp: number | null;
   discount: number | null;
   discountType: "Percentage" | "Flat Amount";

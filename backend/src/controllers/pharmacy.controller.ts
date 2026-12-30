@@ -26,6 +26,10 @@ import { PurchaseInvoiceMedicine } from "../models/PurchaseInvoiceMedicine.js";
 import { Tenant } from "../models/Tenant.js";
 import { Vendor } from "../models/Vendor.js";
 import { VendorReturn } from "../models/VendorReturn.js";
+import {
+  generateWeeklyBillingCsv,
+  generateWeeklyInventoryCsv,
+} from "../services/fsda-export.service.js";
 import { processInvoiceDocument } from "../services/invoice-extractor.service.js";
 import { generateNextDocNumber } from "../utils/counter.js";
 import {
@@ -234,6 +238,7 @@ export async function getPharmacyDashboardSummary(req: Request, res: Response) {
           name: branchDoc.name,
           code: branchDoc.code,
           isMainBranch: branchDoc.isMainBranch,
+          pharmacyRegistrationNumber: branchDoc.pharmacyRegistrationNumber || "",
           gstin: branchDoc.gstin || "",
           dlNumber: branchDoc.drugLicense21B || branchDoc.drugLicense20B || "",
           drugLicense20B: branchDoc.drugLicense20B || "",
@@ -275,6 +280,7 @@ export async function getPharmacyDashboardSummary(req: Request, res: Response) {
 }
 
 const billingSettingsSchema = z.object({
+  pharmacyRegistrationNumber: z.string().trim().max(80).optional(),
   gstin: z
     .string()
     .trim()
@@ -283,6 +289,8 @@ const billingSettingsSchema = z.object({
     .refine((v) => !v || GSTIN_RE.test(v.toUpperCase()), {
       message: "Invalid 15-character Indian GSTIN format.",
     }),
+  drugLicense20B: z.string().trim().max(80).optional(),
+  drugLicense21B: z.string().trim().max(80).optional(),
   dlNumber: z.string().trim().max(80).optional(),
   address: z.string().trim().max(300).optional(),
   phone: z.string().trim().max(25).optional(),
@@ -301,13 +309,21 @@ export async function updateBillingSettings(req: Request, res: Response) {
     throw new HttpError(404, "Branch not found.");
   }
 
+  if (parsed.pharmacyRegistrationNumber !== undefined) {
+    branch.pharmacyRegistrationNumber = parsed.pharmacyRegistrationNumber;
+  }
   if (parsed.gstin !== undefined) {
     branch.gstin = parsed.gstin.toUpperCase();
     if (branch.gstin.length >= 2) {
       branch.stateCode = branch.gstin.slice(0, 2);
     }
   }
-  if (parsed.dlNumber !== undefined) {
+  if (parsed.drugLicense20B !== undefined) {
+    branch.drugLicense20B = parsed.drugLicense20B.toUpperCase();
+  }
+  if (parsed.drugLicense21B !== undefined) {
+    branch.drugLicense21B = parsed.drugLicense21B.toUpperCase();
+  } else if (parsed.dlNumber !== undefined) {
     branch.drugLicense21B = parsed.dlNumber.toUpperCase();
   }
   if (parsed.address !== undefined) {
@@ -325,8 +341,10 @@ export async function updateBillingSettings(req: Request, res: Response) {
     entityType: "Branch",
     entityId: branch._id.toString(),
     metadata: {
+      pharmacyRegistrationNumber: branch.pharmacyRegistrationNumber,
       gstin: branch.gstin,
-      dlNumber: branch.drugLicense21B,
+      drugLicense20B: branch.drugLicense20B,
+      drugLicense21B: branch.drugLicense21B,
     },
   });
 
@@ -336,8 +354,11 @@ export async function updateBillingSettings(req: Request, res: Response) {
       id: branch._id.toString(),
       name: branch.name,
       code: branch.code,
+      pharmacyRegistrationNumber: branch.pharmacyRegistrationNumber || "",
       gstin: branch.gstin,
       dlNumber: branch.drugLicense21B || branch.drugLicense20B || "",
+      drugLicense20B: branch.drugLicense20B || "",
+      drugLicense21B: branch.drugLicense21B || "",
       address: branch.address,
       phone: branch.phone,
     },
@@ -563,10 +584,23 @@ export async function createWalkInBill(req: Request, res: Response) {
         const sgstPct = Number(invDoc.sgstPercent) || 0;
         const gstPct = round2(cgstPct + sgstPct);
 
+        const ptrPerPack =
+          invDoc.ptr !== null && invDoc.ptr !== undefined
+            ? Number(invDoc.ptr)
+            : unitBuying;
+        const ptcPerPack =
+          invDoc.ptc !== null && invDoc.ptc !== undefined
+            ? Number(invDoc.ptc)
+            : unitSelling;
+        const unitPtr = round2(ptrPerPack / ups);
+        const unitPtc = round2(ptcPerPack / ups);
+        const unitMrp = round2(unitSelling / ups);
+
         billItems.push({
           inventoryId: invDoc._id as Types.ObjectId,
           medicineName: invDoc.name,
           salt: invDoc.salt || "",
+          genericName: invDoc.genericName || invDoc.salt || "",
           batchNumber: invDoc.batchNumber || "",
           expiryDate: invDoc.expiryDate ?? null,
           hsnCode: invDoc.hsnCode || "",
@@ -577,6 +611,9 @@ export async function createWalkInBill(req: Request, res: Response) {
           deductedStockUnits: deductStockUnits,
           unitRate: effectiveRate,
           buyingRate: effectiveCost,
+          ptr: unitPtr > 0 ? unitPtr : null,
+          ptc: unitPtc > 0 ? unitPtc : null,
+          mrp: unitMrp > 0 ? unitMrp : null,
           cgstPercent: cgstPct,
           sgstPercent: sgstPct,
           gstPercent: gstPct,
@@ -649,8 +686,11 @@ export async function createWalkInBill(req: Request, res: Response) {
             branchSnapshot: {
               name: branch.name,
               code: branch.code,
+              pharmacyRegistrationNumber: branch.pharmacyRegistrationNumber || "",
               gstin: branch.gstin || "",
               dlNumber: branch.drugLicense21B || branch.drugLicense20B || "",
+              drugLicense20B: branch.drugLicense20B || "",
+              drugLicense21B: branch.drugLicense21B || "",
               address: branch.address || "",
               phone: branch.phone || "",
             },
@@ -742,7 +782,9 @@ export async function listInventory(req: Request, res: Response) {
 const inventoryBodySchema = z.object({
   name: z.string().trim().min(1, "Medicine name is required.").max(180),
   salt: z.string().trim().max(200).optional(),
+  genericName: z.string().trim().max(200).optional(),
   category: z.string().trim().max(80).optional(),
+  scheduleCategory: z.string().trim().max(80).optional(),
   manufacturer: z.string().trim().max(120).optional(),
   packSize: z.string().trim().max(60).optional(),
   stock: z.coerce.number().min(0).default(0),
@@ -750,6 +792,8 @@ const inventoryBodySchema = z.object({
   unitsPerStrip: z.coerce.number().int().min(1).max(1000).default(1),
   buyingPrice: z.coerce.number().min(0).default(0),
   sellingPrice: z.coerce.number().min(0).default(0),
+  ptr: z.coerce.number().min(0).optional().nullable(),
+  ptc: z.coerce.number().min(0).optional().nullable(),
   cgstPercent: z.coerce.number().min(0).max(28).default(0),
   sgstPercent: z.coerce.number().min(0).max(28).default(0),
   hsnCode: z.string().trim().max(20).optional(),
@@ -809,12 +853,29 @@ export async function createInventoryItem(req: Request, res: Response) {
         ? Math.round(packTotal * ups)
         : Math.round(packTotal);
 
+  const resolvedSalt = parsed.salt || parsed.genericName || "";
+  const resolvedGeneric = parsed.genericName || parsed.salt || "";
+  const resolvedPtr =
+    parsed.ptr !== undefined && parsed.ptr !== null
+      ? parsed.ptr
+      : parsed.buyingPrice > 0
+        ? parsed.buyingPrice
+        : null;
+  const resolvedPtc =
+    parsed.ptc !== undefined && parsed.ptc !== null
+      ? parsed.ptc
+      : parsed.sellingPrice > 0
+        ? parsed.sellingPrice
+        : null;
+
   const created = await PharmacyInventory.create({
     tenantId: new Types.ObjectId(tenantId),
     branchId: new Types.ObjectId(branchId),
     name: parsed.name,
-    salt: parsed.salt || "",
+    salt: resolvedSalt,
+    genericName: resolvedGeneric,
     category: parsed.category || "General",
+    scheduleCategory: parsed.scheduleCategory || "General",
     manufacturer: parsed.manufacturer || "",
     packSize: parsed.packSize || "",
     stock: computedStock,
@@ -822,6 +883,8 @@ export async function createInventoryItem(req: Request, res: Response) {
     unitsPerStrip: ups,
     buyingPrice: parsed.buyingPrice,
     sellingPrice: parsed.sellingPrice,
+    ptr: resolvedPtr,
+    ptc: resolvedPtc,
     cgstPercent: parsed.cgstPercent,
     sgstPercent: parsed.sgstPercent,
     hsnCode: parsed.hsnCode || "",
@@ -881,7 +944,18 @@ export async function updateInventoryItem(req: Request, res: Response) {
 
   if (parsed.name !== undefined) existing.name = parsed.name;
   if (parsed.salt !== undefined) existing.salt = parsed.salt;
+  if (parsed.genericName !== undefined) {
+    existing.genericName = parsed.genericName;
+    if (parsed.salt === undefined && parsed.genericName) {
+      existing.salt = parsed.genericName;
+    }
+  } else if (parsed.salt !== undefined && !existing.genericName) {
+    existing.genericName = parsed.salt;
+  }
   if (parsed.category !== undefined) existing.category = parsed.category;
+  if (parsed.scheduleCategory !== undefined) {
+    existing.scheduleCategory = parsed.scheduleCategory;
+  }
   if (parsed.manufacturer !== undefined) existing.manufacturer = parsed.manufacturer;
   if (parsed.packSize !== undefined) existing.packSize = parsed.packSize;
   if (parsed.stock !== undefined) existing.stock = Math.max(0, Math.round(parsed.stock));
@@ -889,6 +963,8 @@ export async function updateInventoryItem(req: Request, res: Response) {
   if (parsed.unitsPerStrip !== undefined) existing.unitsPerStrip = parsed.unitsPerStrip;
   if (parsed.buyingPrice !== undefined) existing.buyingPrice = parsed.buyingPrice;
   if (parsed.sellingPrice !== undefined) existing.sellingPrice = parsed.sellingPrice;
+  if (parsed.ptr !== undefined) existing.ptr = parsed.ptr;
+  if (parsed.ptc !== undefined) existing.ptc = parsed.ptc;
   if (parsed.cgstPercent !== undefined) existing.cgstPercent = parsed.cgstPercent;
   if (parsed.sgstPercent !== undefined) existing.sgstPercent = parsed.sgstPercent;
   if (parsed.hsnCode !== undefined) existing.hsnCode = parsed.hsnCode;
@@ -1438,7 +1514,9 @@ export async function uploadPurchaseInvoicePdf(req: Request, res: Response) {
       medicineName: m.medicineName,
       rawMedicineName: m.rawMedicineName || m.medicineName,
       salt: m.salt || "",
+      genericName: m.salt || "",
       category: m.category || "General",
+      scheduleCategory: "General",
       manufacturer: m.manufacturer || "",
       packSize: m.packSize || "",
       unit: m.unit || "Tablets",
@@ -1458,6 +1536,8 @@ export async function uploadPurchaseInvoicePdf(req: Request, res: Response) {
       freeQty: Number(m.freeQty) || 0,
       totalQty: (Number(m.purchaseQty) || 0) + (Number(m.freeQty) || 0),
       purchaseRate: m.purchaseRate ?? null,
+      ptr: m.purchaseRate ?? null,
+      ptc: m.mrp ?? null,
       mrp: m.mrp ?? null,
       gst: m.gst ?? null,
       cgst: m.cgst ?? null,
@@ -1547,7 +1627,9 @@ interface BulkImportRowPayload {
   medicineName?: string;
   rawMedicineName?: string;
   salt?: string;
+  genericName?: string;
   category?: string;
+  scheduleCategory?: string;
   manufacturer?: string;
   packSize?: string;
   unit?: string;
@@ -1560,6 +1642,8 @@ interface BulkImportRowPayload {
   purchaseQty?: number | string | null;
   freeQty?: number | string;
   purchaseRate?: number | string | null;
+  ptr?: number | string | null;
+  ptc?: number | string | null;
   mrp?: number | string | null;
   discount?: number | string | null;
   discountType?: string;
@@ -1870,14 +1954,40 @@ export async function bulkImportPurchaseInvoice(req: Request, res: Response) {
           );
         }
 
+        const ptrVal =
+          r.ptr !== "" && r.ptr !== null && r.ptr !== undefined
+            ? Number(r.ptr)
+            : rate > 0
+              ? rate
+              : null;
+        const ptcVal =
+          r.ptc !== "" && r.ptc !== null && r.ptc !== undefined
+            ? Number(r.ptc)
+            : mrpVal !== null && mrpVal > 0
+              ? mrpVal
+              : null;
+        const resolvedGenericName = String(
+          r.genericName || r.salt || ""
+        ).trim();
+        const resolvedSchedule =
+          String(r.scheduleCategory || "General").trim() || "General";
+
         if (invDoc) {
           invDoc.stock = (Number(invDoc.stock) || 0) + stockToAdd;
           invDoc.buyingPrice = rate || invDoc.buyingPrice;
           if (mrpVal !== null && mrpVal > 0) invDoc.sellingPrice = mrpVal;
+          if (ptrVal !== null) invDoc.ptr = ptrVal;
+          if (ptcVal !== null) invDoc.ptc = ptcVal;
           if (parsedExpiry && !invDoc.expiryDate) {
             invDoc.expiryDate = parsedExpiry;
           }
           if (r.salt && !invDoc.salt) invDoc.salt = String(r.salt).trim();
+          if (resolvedGenericName && !invDoc.genericName) {
+            invDoc.genericName = resolvedGenericName;
+          }
+          if (r.scheduleCategory) {
+            invDoc.scheduleCategory = resolvedSchedule;
+          }
           if (r.hsnCode && !invDoc.hsnCode) {
             invDoc.hsnCode = String(r.hsnCode).trim();
           }
@@ -1901,8 +2011,10 @@ export async function bulkImportPurchaseInvoice(req: Request, res: Response) {
               {
                 ...scope,
                 name: medName,
-                salt: String(r.salt || "").trim(),
+                salt: String(r.salt || resolvedGenericName).trim(),
+                genericName: resolvedGenericName,
                 category: String(r.category || "General").trim() || "General",
+                scheduleCategory: resolvedSchedule,
                 manufacturer: String(r.manufacturer || "").trim(),
                 packSize: String(r.packSize || "").trim(),
                 hsnCode: String(r.hsnCode || "").trim(),
@@ -1911,6 +2023,8 @@ export async function bulkImportPurchaseInvoice(req: Request, res: Response) {
                 stock: stockToAdd,
                 buyingPrice: rate,
                 sellingPrice: mrpVal !== null && mrpVal > 0 ? mrpVal : rate,
+                ptr: ptrVal,
+                ptc: ptcVal,
                 cgstPercent: cgstPct,
                 sgstPercent: sgstPct,
                 batchNumber: batchStr,
@@ -1948,8 +2062,10 @@ export async function bulkImportPurchaseInvoice(req: Request, res: Response) {
           rowNumber: rowNo,
           medicineName: medName,
           rawMedicineName: r.rawMedicineName || medName,
-          salt: String(r.salt || "").trim(),
+          salt: String(r.salt || resolvedGenericName).trim(),
+          genericName: resolvedGenericName,
           category: String(r.category || "General").trim(),
+          scheduleCategory: resolvedSchedule,
           manufacturer: String(r.manufacturer || "").trim(),
           packSize: String(r.packSize || "").trim(),
           unit,
@@ -1963,6 +2079,8 @@ export async function bulkImportPurchaseInvoice(req: Request, res: Response) {
           freeQty: fQty,
           totalQty: packTotal,
           purchaseRate: rate,
+          ptr: ptrVal,
+          ptc: ptcVal,
           mrp: mrpVal,
           gst: gstPct,
           cgst: cgstPct,
@@ -2531,4 +2649,36 @@ export async function getPharmacyCollections(req: Request, res: Response) {
       createdAt: r.createdAt,
     })),
   });
+}
+
+// 8. WEEKLY CSV EXPORTS (OUTLET SCOPED)
+
+export async function exportWeeklyInventoryCsv(req: Request, res: Response) {
+  const { tenantId, branchId } = requireBranchOperationIds(req);
+  const { filename, csv } = await generateWeeklyInventoryCsv({
+    tenantId,
+    branchId,
+    weekStart: req.query.weekStart,
+    weekEnd: req.query.weekEnd,
+  });
+
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+  res.setHeader("Cache-Control", "no-store");
+  res.send(csv);
+}
+
+export async function exportWeeklyBillingCsv(req: Request, res: Response) {
+  const { tenantId, branchId } = requireBranchOperationIds(req);
+  const { filename, csv } = await generateWeeklyBillingCsv({
+    tenantId,
+    branchId,
+    weekStart: req.query.weekStart,
+    weekEnd: req.query.weekEnd,
+  });
+
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+  res.setHeader("Cache-Control", "no-store");
+  res.send(csv);
 }

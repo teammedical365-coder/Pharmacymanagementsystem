@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Loader2, TrendingUp, Wallet } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { formatInr, formatShortDate } from "@/lib/hostname-resolver";
+import { WeeklyFsdaExportBar } from "./weekly-fsda-export-bar";
 import type { CollectionsSummaryResponse } from "./pharmacy-types";
 
 type Preset = "today" | "week" | "month" | "custom";
@@ -112,6 +113,8 @@ export function PharmacyCollectionsPanel() {
           )}
         </div>
       </div>
+
+      <WeeklyFsdaExportBar scope="pharmacy" mode="billing" />
 
       {loading ? (
         <div className="flex items-center justify-center gap-2 py-14 text-xs text-slate-500">

@@ -8,7 +8,9 @@ export interface IPurchaseInvoiceMedicine extends Document {
   medicineName: string;
   rawMedicineName: string;
   salt: string;
+  genericName: string;
   category: string;
+  scheduleCategory: string;
   manufacturer: string;
   packSize: string;
   unit: string;
@@ -22,6 +24,8 @@ export interface IPurchaseInvoiceMedicine extends Document {
   freeQty: number;
   totalQty: number;
   purchaseRate: number | null;
+  ptr: number | null;
+  ptc: number | null;
   mrp: number | null;
   gst: number | null;
   cgst: number | null;
@@ -67,7 +71,9 @@ const PurchaseInvoiceMedicineSchema = new Schema<IPurchaseInvoiceMedicine>(
     medicineName: { type: String, required: true, trim: true },
     rawMedicineName: { type: String, default: "", trim: true },
     salt: { type: String, default: "", trim: true },
+    genericName: { type: String, default: "", trim: true },
     category: { type: String, default: "General", trim: true },
+    scheduleCategory: { type: String, default: "General", trim: true },
     manufacturer: { type: String, default: "", trim: true },
     packSize: { type: String, default: "", trim: true },
     unit: { type: String, default: "Tablets", trim: true },
@@ -81,6 +87,8 @@ const PurchaseInvoiceMedicineSchema = new Schema<IPurchaseInvoiceMedicine>(
     freeQty: { type: Number, default: 0 },
     totalQty: { type: Number, default: 0 },
     purchaseRate: { type: Number, default: null },
+    ptr: { type: Number, default: null },
+    ptc: { type: Number, default: null },
     mrp: { type: Number, default: null },
     gst: { type: Number, default: null },
     cgst: { type: Number, default: null },

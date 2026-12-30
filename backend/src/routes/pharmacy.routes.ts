@@ -12,6 +12,8 @@ import {
   deleteInventoryItem,
   deletePurchaseInvoice,
   deleteVendor,
+  exportWeeklyBillingCsv,
+  exportWeeklyInventoryCsv,
   getPharmacyCollections,
   getPharmacyDashboardSummary,
   getPurchaseInvoiceDetail,
@@ -86,5 +88,9 @@ router.post("/vendor-returns", asyncHandler(createVendorReturn));
 
 // Collections Analytics
 router.get("/collections", asyncHandler(getPharmacyCollections));
+
+// Weekly CSV Exports
+router.get("/exports/weekly-inventory", asyncHandler(exportWeeklyInventoryCsv));
+router.get("/exports/weekly-billing", asyncHandler(exportWeeklyBillingCsv));
 
 export default router;

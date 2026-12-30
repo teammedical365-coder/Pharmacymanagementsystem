@@ -6,6 +6,10 @@ import { Branch } from "../models/Branch.js";
 import { PharmacyBill } from "../models/PharmacyBill.js";
 import { PharmacyInventory } from "../models/PharmacyInventory.js";
 import { PurchaseInvoice } from "../models/PurchaseInvoice.js";
+import {
+  generateWeeklyBillingCsv,
+  generateWeeklyInventoryCsv,
+} from "../services/fsda-export.service.js";
 import { requireHqTenantIds } from "../utils/hq-helpers.js";
 import { getIstStartOfDay } from "./pharmacy.controller.js";
 
@@ -513,4 +517,59 @@ export async function getOversightPurchaseInvoices(req: Request, res: Response) 
       };
     }),
   });
+}
+
+function requireSingleBranchIdParam(branchIdParam: unknown): string {
+  if (typeof branchIdParam !== "string") {
+    throw new HttpError(
+      400,
+      "A specific branchId query parameter is required for oversight export."
+    );
+  }
+  const trimmed = branchIdParam.trim();
+  if (!trimmed || trimmed.toUpperCase() === "ALL" || !Types.ObjectId.isValid(trimmed)) {
+    throw new HttpError(
+      400,
+      "Invalid or missing branchId. Select a specific branch to export."
+    );
+  }
+  return trimmed;
+}
+
+export async function exportMasterOversightWeeklyInventory(
+  req: Request,
+  res: Response
+) {
+  const { tenantId } = requireHqTenantIds(req);
+  const branchId = requireSingleBranchIdParam(req.query.branchId);
+  const { filename, csv } = await generateWeeklyInventoryCsv({
+    tenantId,
+    branchId,
+    weekStart: req.query.weekStart,
+    weekEnd: req.query.weekEnd,
+  });
+
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+  res.setHeader("Cache-Control", "no-store");
+  res.send(csv);
+}
+
+export async function exportMasterOversightWeeklyBilling(
+  req: Request,
+  res: Response
+) {
+  const { tenantId } = requireHqTenantIds(req);
+  const branchId = requireSingleBranchIdParam(req.query.branchId);
+  const { filename, csv } = await generateWeeklyBillingCsv({
+    tenantId,
+    branchId,
+    weekStart: req.query.weekStart,
+    weekEnd: req.query.weekEnd,
+  });
+
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+  res.setHeader("Cache-Control", "no-store");
+  res.send(csv);
 }

@@ -73,6 +73,7 @@ export interface AccessBranch {
   code: string;
   isMainBranch: boolean;
   status: "ACTIVE" | "SUSPENDED" | "LOCKED";
+  pharmacyRegistrationNumber?: string;
   gstin: string;
   stateCode: string;
   drugLicense20B: string;

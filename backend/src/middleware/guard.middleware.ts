@@ -31,6 +31,7 @@ function serializeBranch(doc: {
   code: string;
   isMainBranch: boolean;
   status: BranchStatus;
+  pharmacyRegistrationNumber?: string;
   gstin?: string;
   stateCode?: string;
   drugLicense20B?: string;
@@ -45,6 +46,7 @@ function serializeBranch(doc: {
     code: doc.code,
     isMainBranch: doc.isMainBranch,
     status: doc.status,
+    pharmacyRegistrationNumber: doc.pharmacyRegistrationNumber ?? "",
     gstin: doc.gstin ?? "",
     stateCode: doc.stateCode ?? "",
     drugLicense20B: doc.drugLicense20B ?? "",

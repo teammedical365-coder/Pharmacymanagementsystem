@@ -8,6 +8,8 @@ import {
   getOversightInventory,
   getOversightPurchaseInvoices,
   getOversightSummary,
+  exportMasterOversightWeeklyBilling,
+  exportMasterOversightWeeklyInventory,
 } from "../controllers/master.controller.js";
 
 const router = Router();
@@ -27,6 +29,14 @@ router.get("/oversight/bills", asyncHandler(getOversightBills));
 router.get(
   "/oversight/purchase-invoices",
   asyncHandler(getOversightPurchaseInvoices)
+);
+router.get(
+  "/oversight/exports/weekly-inventory",
+  asyncHandler(exportMasterOversightWeeklyInventory)
+);
+router.get(
+  "/oversight/exports/weekly-billing",
+  asyncHandler(exportMasterOversightWeeklyBilling)
 );
 
 export default router;

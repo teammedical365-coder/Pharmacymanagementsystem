@@ -8,6 +8,7 @@ export interface IBranch extends Document {
   code: string;
   isMainBranch: boolean;
   status: BranchStatus;
+  pharmacyRegistrationNumber: string;
   gstin: string;
   stateCode: string;
   drugLicense20B: string;
@@ -47,6 +48,11 @@ const BranchSchema = new Schema<IBranch>(
       enum: ["ACTIVE", "SUSPENDED", "LOCKED"],
       default: "ACTIVE",
       required: true,
+    },
+    pharmacyRegistrationNumber: {
+      type: String,
+      trim: true,
+      default: "",
     },
     gstin: {
       type: String,

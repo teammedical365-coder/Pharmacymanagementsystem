@@ -45,6 +45,7 @@ export interface AccessBranch {
   code: string;
   isMainBranch: boolean;
   status: BranchStatus;
+  pharmacyRegistrationNumber: string;
   gstin: string;
   stateCode: string;
   drugLicense20B: string;

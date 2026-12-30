@@ -414,6 +414,7 @@ export async function me(req: Request, res: Response) {
           code: branch.code,
           isMainBranch: branch.isMainBranch,
           status: branch.status,
+          pharmacyRegistrationNumber: branch.pharmacyRegistrationNumber ?? "",
           gstin: branch.gstin,
           stateCode: branch.stateCode,
           drugLicense20B: branch.drugLicense20B,

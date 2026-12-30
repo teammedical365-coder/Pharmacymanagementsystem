@@ -18,6 +18,7 @@ import {
 import { apiFetch } from "@/lib/api-client";
 import { formatInr, formatShortDate } from "@/lib/hostname-resolver";
 import { useThemeBranding } from "@/components/providers/theme-provider";
+import { WeeklyFsdaExportBar } from "./weekly-fsda-export-bar";
 import type {
   BillingBranchInfo,
   InventoryItem,
@@ -95,10 +96,12 @@ export function PharmacyDashboardBilling() {
   // Printable Tax Invoice Modal
   const [printBill, setPrintBill] = useState<PharmacyBillRecord | null>(null);
 
-  // Billing GSTIN / DL Settings Modal
+  // Billing GSTIN / Registration / DL Settings Modal
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [editRegNo, setEditRegNo] = useState("");
   const [editGstin, setEditGstin] = useState("");
-  const [editDlNumber, setEditDlNumber] = useState("");
+  const [editDl20B, setEditDl20B] = useState("");
+  const [editDl21B, setEditDl21B] = useState("");
   const [editAddress, setEditAddress] = useState("");
   const [editPhone, setEditPhone] = useState("");
   const [savingSettings, setSavingSettings] = useState(false);
@@ -321,8 +324,10 @@ export function PharmacyDashboardBilling() {
   }
 
   function openBillingSettingsModal() {
+    setEditRegNo(branch?.pharmacyRegistrationNumber || "");
     setEditGstin(branch?.gstin || "");
-    setEditDlNumber(branch?.dlNumber || "");
+    setEditDl20B(branch?.drugLicense20B || "");
+    setEditDl21B(branch?.drugLicense21B || branch?.dlNumber || "");
     setEditAddress(branch?.address || "");
     setEditPhone(branch?.phone || "");
     setSettingsOpen(true);
@@ -340,8 +345,10 @@ export function PharmacyDashboardBilling() {
       }>("/api/v1/pharmacy/billing-settings", {
         method: "PUT",
         body: JSON.stringify({
+          pharmacyRegistrationNumber: editRegNo.trim(),
           gstin: editGstin.trim().toUpperCase(),
-          dlNumber: editDlNumber.trim().toUpperCase(),
+          drugLicense20B: editDl20B.trim().toUpperCase(),
+          drugLicense21B: editDl21B.trim().toUpperCase(),
           address: editAddress.trim(),
           phone: editPhone.trim(),
         }),
@@ -354,7 +361,9 @@ export function PharmacyDashboardBilling() {
       }
 
       setSettingsOpen(false);
-      setSuccessMsg("Pharmacy GSTIN & Drug License updated for printed invoices.");
+      setSuccessMsg(
+        "Pharmacy Registration No., GSTIN & Drug Licenses updated for printed invoices."
+      );
       await loadDashboard();
     } catch {
       setErrorMsg("Network error updating settings.");
@@ -392,7 +401,7 @@ export function PharmacyDashboardBilling() {
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
             <Settings className="h-4 w-4 text-slate-500" />
-            <span>GSTIN / DL Settings</span>
+            <span>Reg No. / GSTIN / DL</span>
           </button>
 
           <button
@@ -486,10 +495,16 @@ export function PharmacyDashboardBilling() {
                   <strong className="text-slate-900">{branch.name}</strong> ({branch.code})
                 </span>
                 <span className="font-mono">
+                  Reg No: {branch.pharmacyRegistrationNumber || "Not configured"}
+                </span>
+                <span className="font-mono">
                   GSTIN: {branch.gstin || "Not configured"}
                 </span>
                 <span className="font-mono">
-                  DL No: {branch.dlNumber || "Not configured"}
+                  DL 20/20B: {branch.drugLicense20B || "Not configured"}
+                </span>
+                <span className="font-mono">
+                  DL 21/21B: {branch.drugLicense21B || branch.dlNumber || "Not configured"}
                 </span>
               </div>
               <button
@@ -501,6 +516,9 @@ export function PharmacyDashboardBilling() {
               </button>
             </div>
           )}
+
+          {/* Weekly Billing CSV Export */}
+          <WeeklyFsdaExportBar scope="pharmacy" mode="billing" />
 
           {/* Recent Walk-In Prescription Bills */}
           <section className="no-print overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
@@ -992,8 +1010,14 @@ export function PharmacyDashboardBilling() {
                   </p>
                 )}
                 <p className="mt-1 font-mono text-[11px] text-slate-600">
-                  GSTIN: {printBill.branchSnapshot.gstin || "N/A"} · DL No:{" "}
-                  {printBill.branchSnapshot.dlNumber || "N/A"}
+                  {printBill.branchSnapshot.pharmacyRegistrationNumber
+                    ? `Reg No: ${printBill.branchSnapshot.pharmacyRegistrationNumber} · `
+                    : ""}
+                  GSTIN: {printBill.branchSnapshot.gstin || "N/A"} · DL 20/20B:{" "}
+                  {printBill.branchSnapshot.drugLicense20B || "N/A"} · DL 21/21B:{" "}
+                  {printBill.branchSnapshot.drugLicense21B ||
+                    printBill.branchSnapshot.dlNumber ||
+                    "N/A"}
                   {printBill.branchSnapshot.phone
                     ? ` · Ph: ${printBill.branchSnapshot.phone}`
                     : ""}
@@ -1110,6 +1134,18 @@ export function PharmacyDashboardBilling() {
             <form onSubmit={handleSaveSettings} className="space-y-3">
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
+                  Pharmacy Registration No.
+                </label>
+                <input
+                  type="text"
+                  value={editRegNo}
+                  onChange={(e) => setEditRegNo(e.target.value)}
+                  placeholder="State Pharmacy Registration Number"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
                   GSTIN (15 characters)
                 </label>
                 <input
@@ -1117,23 +1153,39 @@ export function PharmacyDashboardBilling() {
                   maxLength={15}
                   value={editGstin}
                   onChange={(e) => setEditGstin(e.target.value.toUpperCase())}
-                  placeholder="29ABCDE1234F1Z5"
+                  placeholder="15-char GSTIN"
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono uppercase"
                 />
               </div>
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  Drug License No. (20B / 21B)
-                </label>
-                <input
-                  type="text"
-                  value={editDlNumber}
-                  onChange={(e) =>
-                    setEditDlNumber(e.target.value.toUpperCase())
-                  }
-                  placeholder="KA-BLR-21B-12345"
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono uppercase"
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    DL 20 / 20B
+                  </label>
+                  <input
+                    type="text"
+                    value={editDl20B}
+                    onChange={(e) =>
+                      setEditDl20B(e.target.value.toUpperCase())
+                    }
+                    placeholder="Form 20 / 20B"
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono uppercase"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    DL 21 / 21B
+                  </label>
+                  <input
+                    type="text"
+                    value={editDl21B}
+                    onChange={(e) =>
+                      setEditDl21B(e.target.value.toUpperCase())
+                    }
+                    placeholder="Form 21 / 21B"
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono uppercase"
+                  />
+                </div>
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">

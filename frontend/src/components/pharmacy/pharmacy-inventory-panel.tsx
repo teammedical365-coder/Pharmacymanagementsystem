@@ -19,11 +19,20 @@ import {
 import { apiFetch } from "@/lib/api-client";
 import { formatInr, formatShortDate } from "@/lib/hostname-resolver";
 import { SmartInvoiceImportPanel } from "./smart-invoice-import-panel";
+import { WeeklyFsdaExportBar } from "./weekly-fsda-export-bar";
 import type {
   ConsumptionLogRecord,
   InventoryItem,
   VendorRecord,
 } from "./pharmacy-types";
+
+const SCHEDULE_CATEGORIES = [
+  "General",
+  "OTC",
+  "Schedule H",
+  "Schedule H1",
+  "Schedule X",
+] as const;
 
 const CATEGORIES = [
   "General",
@@ -65,7 +74,9 @@ function getExpiryStatus(expiryDate?: string | null): {
 interface ManualFormState {
   name: string;
   salt: string;
+  genericName: string;
   category: string;
+  scheduleCategory: string;
   manufacturer: string;
   packSize: string;
   unit: string;
@@ -75,6 +86,8 @@ interface ManualFormState {
   freeQty: string;
   buyingPrice: string;
   sellingPrice: string;
+  ptr: string;
+  ptc: string;
   cgstPercent: string;
   sgstPercent: string;
   hsnCode: string;
@@ -89,7 +102,9 @@ interface ManualFormState {
 const EMPTY_FORM: ManualFormState = {
   name: "",
   salt: "",
+  genericName: "",
   category: "Tablets",
+  scheduleCategory: "General",
   manufacturer: "",
   packSize: "",
   unit: "Tablets",
@@ -99,6 +114,8 @@ const EMPTY_FORM: ManualFormState = {
   freeQty: "0",
   buyingPrice: "",
   sellingPrice: "",
+  ptr: "",
+  ptc: "",
   cgstPercent: "6",
   sgstPercent: "6",
   hsnCode: "",
@@ -258,7 +275,9 @@ export function PharmacyInventoryPanel() {
     setForm({
       name: item.name,
       salt: item.salt || "",
+      genericName: item.genericName || item.salt || "",
       category: item.category || "Tablets",
+      scheduleCategory: item.scheduleCategory || "General",
       manufacturer: item.manufacturer || "",
       packSize: item.packSize || "",
       unit: item.unit || "Tablets",
@@ -268,6 +287,10 @@ export function PharmacyInventoryPanel() {
       freeQty: String(item.freeQty || 0),
       buyingPrice: String(item.buyingPrice || 0),
       sellingPrice: String(item.sellingPrice || 0),
+      ptr:
+        item.ptr !== null && item.ptr !== undefined ? String(item.ptr) : "",
+      ptc:
+        item.ptc !== null && item.ptc !== undefined ? String(item.ptc) : "",
       cgstPercent: String(item.cgstPercent || 0),
       sgstPercent: String(item.sgstPercent || 0),
       hsnCode: item.hsnCode || "",
@@ -291,8 +314,10 @@ export function PharmacyInventoryPanel() {
     try {
       const payload = {
         name: form.name.trim(),
-        salt: form.salt.trim(),
+        salt: (form.salt || form.genericName).trim(),
+        genericName: (form.genericName || form.salt).trim(),
         category: form.category.trim() || "General",
+        scheduleCategory: form.scheduleCategory.trim() || "General",
         manufacturer: form.manufacturer.trim(),
         packSize: form.packSize.trim(),
         unit: form.unit,
@@ -302,6 +327,8 @@ export function PharmacyInventoryPanel() {
         freeQty: Number(form.freeQty) || 0,
         buyingPrice: Number(form.buyingPrice) || 0,
         sellingPrice: Number(form.sellingPrice) || 0,
+        ptr: form.ptr !== "" ? Number(form.ptr) : null,
+        ptc: form.ptc !== "" ? Number(form.ptc) : null,
         cgstPercent: Number(form.cgstPercent) || 0,
         sgstPercent: Number(form.sgstPercent) || 0,
         hsnCode: form.hsnCode.trim(),
@@ -549,7 +576,7 @@ export function PharmacyInventoryPanel() {
             </button>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <div className="lg:col-span-2">
               <label className="block font-semibold text-slate-600 mb-1">
                 Medicine Name *
@@ -565,31 +592,73 @@ export function PharmacyInventoryPanel() {
             </div>
             <div>
               <label className="block font-semibold text-slate-600 mb-1">
-                Salt Composition
+                Generic / Salt Composition
               </label>
               <input
                 type="text"
-                value={form.salt}
-                onChange={(e) => setForm({ ...form, salt: e.target.value })}
+                value={form.genericName || form.salt}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    genericName: e.target.value,
+                    salt: e.target.value,
+                  })
+                }
                 placeholder="e.g., Paracetamol 650mg"
                 className="w-full rounded-lg border border-slate-200 px-3 py-2"
               />
             </div>
             <div>
               <label className="block font-semibold text-slate-600 mb-1">
-                Category
+                Manufacturer
               </label>
-              <select
-                value={form.category}
-                onChange={(e) => setForm({ ...form, category: e.target.value })}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2"
-              >
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
+              <input
+                type="text"
+                value={form.manufacturer}
+                onChange={(e) =>
+                  setForm({ ...form, manufacturer: e.target.value })
+                }
+                placeholder="e.g., Micro Labs"
+                className="w-full rounded-lg border border-slate-200 px-3 py-2"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">
+                  Category
+                </label>
+                <select
+                  value={form.category}
+                  onChange={(e) =>
+                    setForm({ ...form, category: e.target.value })
+                  }
+                  className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2"
+                >
+                  {CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">
+                  Schedule
+                </label>
+                <select
+                  value={form.scheduleCategory}
+                  onChange={(e) =>
+                    setForm({ ...form, scheduleCategory: e.target.value })
+                  }
+                  className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2"
+                >
+                  {SCHEDULE_CATEGORIES.map((sc) => (
+                    <option key={sc} value={sc}>
+                      {sc}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
           </div>
 
@@ -695,10 +764,10 @@ export function PharmacyInventoryPanel() {
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <label className="block font-semibold text-slate-600 mb-1">
-                Buying Rate / PTR (₹)
+                Buying Rate (₹)
               </label>
               <input
                 type="number"
@@ -708,6 +777,34 @@ export function PharmacyInventoryPanel() {
                 onChange={(e) =>
                   setForm({ ...form, buyingPrice: e.target.value })
                 }
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 tabular-nums"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-600 mb-1">
+                PTR — Price to Retailer (₹)
+              </label>
+              <input
+                type="number"
+                min={0}
+                step="any"
+                value={form.ptr}
+                placeholder={form.buyingPrice || "Auto from buying rate"}
+                onChange={(e) => setForm({ ...form, ptr: e.target.value })}
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 tabular-nums"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-600 mb-1">
+                PTC — Price to Consumer (₹)
+              </label>
+              <input
+                type="number"
+                min={0}
+                step="any"
+                value={form.ptc}
+                placeholder={form.sellingPrice || "Auto from MRP"}
+                onChange={(e) => setForm({ ...form, ptc: e.target.value })}
                 className="w-full rounded-lg border border-slate-200 px-3 py-2 tabular-nums"
               />
             </div>
@@ -727,6 +824,9 @@ export function PharmacyInventoryPanel() {
                 className="w-full rounded-lg border border-slate-200 px-3 py-2 tabular-nums"
               />
             </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <label className="block font-semibold text-slate-600 mb-1">
                 CGST %
@@ -905,6 +1005,9 @@ export function PharmacyInventoryPanel() {
           </div>
         </div>
       )}
+
+      {/* Weekly Inventory Export */}
+      <WeeklyFsdaExportBar scope="pharmacy" mode="inventory" />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="relative w-full max-w-md">

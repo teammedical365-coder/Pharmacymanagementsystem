@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { formatInr, formatShortDate } from "@/lib/hostname-resolver";
+import { WeeklyFsdaExportBar } from "@/components/pharmacy/weekly-fsda-export-bar";
 import type {
   CollectionsSummaryResponse,
   InventoryItem,
@@ -81,6 +82,7 @@ export function MasterOversightPanel() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [branches, setBranches] = useState<OversightBranch[]>([]);
+  const [exportBranchId, setExportBranchId] = useState("");
   const [summaryData, setSummaryData] =
     useState<OversightSummaryResponse | null>(null);
   const [collectionsData, setCollectionsData] =
@@ -128,7 +130,22 @@ export function MasterOversightPanel() {
               setErrorMsg(res.data?.error ?? "Unable to load oversight summary.");
             } else {
               setSummaryData(res.data);
-              if (res.data.branches) setBranches(res.data.branches);
+              if (res.data.branches) {
+                const fetchedBranches = res.data.branches;
+                setBranches(fetchedBranches);
+                setExportBranchId((prev) => {
+                  if (prev && fetchedBranches.some((b) => b.id === prev)) {
+                    return prev;
+                  }
+                  if (
+                    selectedBranchId !== "ALL" &&
+                    fetchedBranches.some((b) => b.id === selectedBranchId)
+                  ) {
+                    return selectedBranchId;
+                  }
+                  return fetchedBranches[0]?.id ?? "";
+                });
+              }
             }
           }
         } else if (tab === "collections") {
@@ -222,7 +239,15 @@ export function MasterOversightPanel() {
           <span className="font-semibold text-slate-600">Outlet Filter:</span>
           <select
             value={selectedBranchId}
-            onChange={(e) => setSelectedBranchId(e.target.value)}
+            onChange={(e) => {
+              const nextBranch = e.target.value;
+              setSelectedBranchId(nextBranch);
+              if (nextBranch !== "ALL") {
+                setExportBranchId(nextBranch);
+              } else if (!exportBranchId && branches[0]?.id) {
+                setExportBranchId(branches[0].id);
+              }
+            }}
             className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 font-semibold text-slate-800"
           >
             <option value="ALL">All Outlets ({branches.length})</option>
@@ -241,6 +266,15 @@ export function MasterOversightPanel() {
           <span>{errorMsg}</span>
         </div>
       )}
+
+      {/* Single-Branch Weekly CSV Export */}
+      <WeeklyFsdaExportBar
+        scope="master"
+        mode="both"
+        branches={branches}
+        selectedBranchId={exportBranchId}
+        onBranchChange={setExportBranchId}
+      />
 
       {/* Navigation Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2 text-xs">

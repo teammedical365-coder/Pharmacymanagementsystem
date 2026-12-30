@@ -30,7 +30,9 @@ export interface IPharmacyInventory extends Document {
   branchId: Types.ObjectId;
   name: string;
   salt: string;
+  genericName: string;
   category: string;
+  scheduleCategory: string;
   manufacturer: string;
   packSize: string;
   stock: number;
@@ -38,6 +40,8 @@ export interface IPharmacyInventory extends Document {
   unitsPerStrip: number;
   buyingPrice: number;
   sellingPrice: number;
+  ptr: number | null;
+  ptc: number | null;
   cgstPercent: number;
   sgstPercent: number;
   hsnCode: string;
@@ -89,7 +93,17 @@ const PharmacyInventorySchema = new Schema<IPharmacyInventory>(
       default: "",
       trim: true,
     },
+    genericName: {
+      type: String,
+      default: "",
+      trim: true,
+    },
     category: {
+      type: String,
+      default: "General",
+      trim: true,
+    },
+    scheduleCategory: {
       type: String,
       default: "General",
       trim: true,
@@ -128,6 +142,16 @@ const PharmacyInventorySchema = new Schema<IPharmacyInventory>(
     sellingPrice: {
       type: Number,
       default: 0,
+      min: 0,
+    },
+    ptr: {
+      type: Number,
+      default: null,
+      min: 0,
+    },
+    ptc: {
+      type: Number,
+      default: null,
       min: 0,
     },
     cgstPercent: {

@@ -429,6 +429,7 @@ const createTenantSchema = z.object({
     .trim()
     .toUpperCase()
     .min(2, "Main branch code is required (e.g. HQ-01)."),
+  pharmacyRegistrationNumber: z.string().trim().max(80).optional().or(z.literal("")),
   gstin: z.string().trim().toUpperCase().optional().or(z.literal("")),
   stateCode: z.string().trim().optional().or(z.literal("")),
   drugLicense20B: z.string().trim().toUpperCase().optional().or(z.literal("")),
@@ -512,6 +513,7 @@ export async function createTenant(req: Request, res: Response) {
             code: parsed.branchCode,
             isMainBranch: true,
             status: "ACTIVE",
+            pharmacyRegistrationNumber: parsed.pharmacyRegistrationNumber ?? "",
             gstin: parsed.gstin ?? "",
             stateCode: parsed.stateCode ?? "",
             drugLicense20B: parsed.drugLicense20B ?? "",
@@ -752,6 +754,7 @@ export async function getTenantDetail(req: Request, res: Response) {
         code: b.code,
         isMainBranch: b.isMainBranch,
         status: b.status,
+        pharmacyRegistrationNumber: b.pharmacyRegistrationNumber ?? "",
         gstin: b.gstin ?? "",
         stateCode: b.stateCode ?? "",
         drugLicense20B: b.drugLicense20B ?? "",
@@ -1269,6 +1272,7 @@ const createSubOutletSchema = z.object({
     ),
   phone: z.string().trim().max(30).optional().or(z.literal("")),
   address: z.string().trim().max(300).optional().or(z.literal("")),
+  pharmacyRegistrationNumber: z.string().trim().max(80).optional().or(z.literal("")),
   gstin: z
     .string()
     .trim()
@@ -1357,6 +1361,7 @@ export async function createSubOutlet(req: Request, res: Response) {
             code: parsed.code.toUpperCase(),
             isMainBranch: false,
             status: "ACTIVE",
+            pharmacyRegistrationNumber: parsed.pharmacyRegistrationNumber || "",
             gstin,
             stateCode,
             drugLicense20B: (parsed.drugLicense20B || "").toUpperCase(),
@@ -1437,6 +1442,7 @@ export async function createSubOutlet(req: Request, res: Response) {
         code: branch.code,
         isMainBranch: branch.isMainBranch,
         status: branch.status,
+        pharmacyRegistrationNumber: branch.pharmacyRegistrationNumber,
         gstin: branch.gstin,
         stateCode: branch.stateCode,
         drugLicense20B: branch.drugLicense20B,
@@ -1481,6 +1487,7 @@ const updateBranchDetailsSchema = z.object({
     .optional(),
   phone: z.string().trim().max(30).optional(),
   address: z.string().trim().max(300).optional(),
+  pharmacyRegistrationNumber: z.string().trim().max(80).optional(),
   gstin: z
     .string()
     .trim()
@@ -1520,6 +1527,9 @@ export async function updateBranchDetails(req: Request, res: Response) {
   if (parsed.code !== undefined) branch.code = parsed.code.toUpperCase();
   if (parsed.phone !== undefined) branch.phone = parsed.phone;
   if (parsed.address !== undefined) branch.address = parsed.address;
+  if (parsed.pharmacyRegistrationNumber !== undefined) {
+    branch.pharmacyRegistrationNumber = parsed.pharmacyRegistrationNumber;
+  }
   if (parsed.gstin !== undefined) {
     branch.gstin = parsed.gstin.toUpperCase();
     if (parsed.stateCode === undefined) {
@@ -1567,6 +1577,7 @@ export async function updateBranchDetails(req: Request, res: Response) {
       code: branch.code,
       isMainBranch: branch.isMainBranch,
       status: branch.status,
+      pharmacyRegistrationNumber: branch.pharmacyRegistrationNumber,
       gstin: branch.gstin,
       stateCode: branch.stateCode,
       drugLicense20B: branch.drugLicense20B,

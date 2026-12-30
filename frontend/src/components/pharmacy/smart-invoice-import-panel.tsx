@@ -210,6 +210,10 @@ export function SmartInvoiceImportPanel({
       setRows(
         (res.data.medicines || []).map((m, idx) => ({
           ...m,
+          genericName: m.genericName || m.salt || "",
+          scheduleCategory: m.scheduleCategory || "General",
+          ptr: m.ptr ?? m.purchaseRate ?? null,
+          ptc: m.ptc ?? m.mrp ?? null,
           rowNumber: m.rowNumber || idx + 1,
           included: m.importAction !== "skip",
         }))
@@ -269,7 +273,9 @@ export function SmartInvoiceImportPanel({
         medicineName: "",
         rawMedicineName: "",
         salt: "",
+        genericName: "",
         category: "General",
+        scheduleCategory: "General",
         manufacturer: "",
         packSize: "",
         unit: "Tablets",
@@ -282,6 +288,8 @@ export function SmartInvoiceImportPanel({
         purchaseQty: 1,
         freeQty: 0,
         purchaseRate: 0,
+        ptr: 0,
+        ptc: 0,
         mrp: 0,
         discount: 0,
         discountType: "Percentage",
@@ -657,14 +665,17 @@ export function SmartInvoiceImportPanel({
                 <thead className="sticky top-0 bg-slate-100 text-[11px] font-semibold uppercase text-slate-600">
                   <tr>
                     <th className="px-2.5 py-2">Import</th>
-                    <th className="px-2.5 py-2 min-w-[180px]">Medicine Name</th>
+                    <th className="px-2.5 py-2 min-w-[220px]">
+                      Medicine / Generic / Mfr
+                    </th>
+                    <th className="px-2.5 py-2">Schedule / HSN</th>
                     <th className="px-2.5 py-2 min-w-[110px]">Batch</th>
                     <th className="px-2.5 py-2">Expiry</th>
                     <th className="px-2.5 py-2">Unit / Pack</th>
                     <th className="px-2.5 py-2">Qty</th>
                     <th className="px-2.5 py-2">Free</th>
-                    <th className="px-2.5 py-2">PTR (₹)</th>
-                    <th className="px-2.5 py-2">MRP (₹)</th>
+                    <th className="px-2.5 py-2">Rate / PTR (₹)</th>
+                    <th className="px-2.5 py-2">MRP / PTC (₹)</th>
                     <th className="px-2.5 py-2">GST %</th>
                     <th className="px-2.5 py-2">Notes / Link</th>
                     <th className="px-2.5 py-2 text-right">Del</th>
@@ -699,13 +710,61 @@ export function SmartInvoiceImportPanel({
                           onChange={(e) =>
                             updateRow(idx, { medicineName: e.target.value })
                           }
+                          placeholder="Medicine brand name"
                           className="w-full rounded border border-slate-200 px-2 py-1 text-xs font-medium"
                         />
+                        <div className="grid grid-cols-2 gap-1">
+                          <input
+                            type="text"
+                            value={row.genericName ?? row.salt ?? ""}
+                            onChange={(e) =>
+                              updateRow(idx, {
+                                genericName: e.target.value,
+                                salt: e.target.value,
+                              })
+                            }
+                            placeholder="Generic / Salt"
+                            className="w-full rounded border border-slate-200 px-1.5 py-0.5 text-[11px]"
+                          />
+                          <input
+                            type="text"
+                            value={row.manufacturer ?? ""}
+                            onChange={(e) =>
+                              updateRow(idx, { manufacturer: e.target.value })
+                            }
+                            placeholder="Manufacturer"
+                            className="w-full rounded border border-slate-200 px-1.5 py-0.5 text-[11px]"
+                          />
+                        </div>
                         {row.warnings && row.warnings.length > 0 && (
                           <p className="text-[10.5px] text-amber-700">
                             {row.warnings[0]}
                           </p>
                         )}
+                      </td>
+                      <td className="px-2.5 py-2 space-y-1">
+                        <select
+                          value={row.scheduleCategory || "General"}
+                          onChange={(e) =>
+                            updateRow(idx, { scheduleCategory: e.target.value })
+                          }
+                          className="w-24 rounded border border-slate-200 bg-white px-1.5 py-1 text-[11px]"
+                        >
+                          <option value="General">General</option>
+                          <option value="OTC">OTC</option>
+                          <option value="Schedule H">Schedule H</option>
+                          <option value="Schedule H1">Schedule H1</option>
+                          <option value="Schedule X">Schedule X</option>
+                        </select>
+                        <input
+                          type="text"
+                          value={row.hsnCode || ""}
+                          onChange={(e) =>
+                            updateRow(idx, { hsnCode: e.target.value })
+                          }
+                          placeholder="HSN Code"
+                          className="w-24 rounded border border-slate-200 px-1.5 py-0.5 font-mono text-[11px]"
+                        />
                       </td>
                       <td className="px-2.5 py-2">
                         <input
@@ -789,38 +848,78 @@ export function SmartInvoiceImportPanel({
                           className="w-14 rounded border border-slate-200 px-2 py-1 text-xs tabular-nums"
                         />
                       </td>
-                      <td className="px-2.5 py-2">
+                      <td className="px-2.5 py-2 space-y-1">
                         <input
                           type="number"
                           min={0}
                           step="any"
                           value={row.purchaseRate ?? ""}
+                          onChange={(e) => {
+                            const val =
+                              e.target.value === ""
+                                ? null
+                                : Number(e.target.value);
+                            updateRow(idx, {
+                              purchaseRate: val,
+                              ptr: val,
+                            });
+                          }}
+                          title="Purchase Rate"
+                          className="w-20 rounded border border-slate-200 px-2 py-1 text-xs tabular-nums"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          step="any"
+                          value={row.ptr ?? ""}
                           onChange={(e) =>
                             updateRow(idx, {
-                              purchaseRate:
+                              ptr:
                                 e.target.value === ""
                                   ? null
                                   : Number(e.target.value),
                             })
                           }
-                          className="w-20 rounded border border-slate-200 px-2 py-1 text-xs tabular-nums"
+                          placeholder="PTR ₹"
+                          title="PTR (Price to Retailer)"
+                          className="w-20 rounded border border-slate-200 px-2 py-0.5 text-[11px] tabular-nums"
                         />
                       </td>
-                      <td className="px-2.5 py-2">
+                      <td className="px-2.5 py-2 space-y-1">
                         <input
                           type="number"
                           min={0}
                           step="any"
                           value={row.mrp ?? ""}
+                          onChange={(e) => {
+                            const val =
+                              e.target.value === ""
+                                ? null
+                                : Number(e.target.value);
+                            updateRow(idx, {
+                              mrp: val,
+                              ptc: val,
+                            });
+                          }}
+                          title="MRP"
+                          className="w-20 rounded border border-slate-200 px-2 py-1 text-xs tabular-nums"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          step="any"
+                          value={row.ptc ?? ""}
                           onChange={(e) =>
                             updateRow(idx, {
-                              mrp:
+                              ptc:
                                 e.target.value === ""
                                   ? null
                                   : Number(e.target.value),
                             })
                           }
-                          className="w-20 rounded border border-slate-200 px-2 py-1 text-xs tabular-nums"
+                          placeholder="PTC ₹"
+                          title="PTC (Price to Consumer)"
+                          className="w-20 rounded border border-slate-200 px-2 py-0.5 text-[11px] tabular-nums"
                         />
                       </td>
                       <td className="px-2.5 py-2">
