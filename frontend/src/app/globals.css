@@ -1,0 +1,37 @@
+@import "tailwindcss";
+@import "../styles/hms-theme.css";
+
+:root {
+  --brand-primary: #0F766E;
+  --brand-accent: #0284C7;
+  --canvas-bg: #FAFAFA;
+  --surface-bg: #FFFFFF;
+  --border-subtle: #E2E8F0;
+  --text-primary: #0F172A;
+  --text-muted: #64748B;
+}
+
+@theme inline {
+  --color-brand-primary: var(--brand-primary);
+  --color-brand-accent: var(--brand-accent);
+  --color-canvas: var(--canvas-bg);
+  --color-surface: var(--surface-bg);
+  --color-border-subtle: var(--border-subtle);
+  --color-ink: var(--text-primary);
+  --color-ink-muted: var(--text-muted);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+html,
+body {
+  background-color: var(--canvas-bg);
+  color: var(--text-primary);
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

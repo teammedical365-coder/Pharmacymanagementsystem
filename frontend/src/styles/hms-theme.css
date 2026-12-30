@@ -1,0 +1,297 @@
+/* HMS Clinical ERP Design Tokens & Component Classes */
+:root {
+  --sidebar-width: 238px;
+  --sidebar-collapsed: 72px;
+  --topbar-height: 64px;
+  --bg-erp: #f8fafc;
+  --surface-erp: #ffffff;
+  --brand-erp: #1e847f;
+  --brand-light: rgba(30, 132, 127, 0.1);
+  --brand-50: #effcf6;
+  --brand-100: #d1fae5;
+  --brand-500: #0f766e;
+  --brand-600: #0d6960;
+  --brand-700: #065f46;
+  --navy-900: #0f172a;
+  --text-dark: #1e293b;
+  --text-muted: #64748b;
+  --border-erp: #e2e8f0;
+  --shadow-erp: 0 4px 6px -1px rgb(0 0 0 / 0.07), 0 2px 4px -2px rgb(0 0 0 / 0.05);
+}
+
+/* ERP Layout & Sidebar */
+.erp-layout {
+  display: flex;
+  min-height: 100vh;
+  background-color: var(--bg-erp);
+  color: var(--text-dark);
+}
+
+.erp-sidebar {
+  background-color: #ffffff;
+  border-right: 1px solid #e2e8f0;
+  transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-brand {
+  height: var(--topbar-height);
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  gap: 10px;
+  font-weight: 800;
+  font-size: 1rem;
+  color: var(--text-dark);
+  border-bottom: 1px solid #e2e8f0;
+  box-sizing: border-box;
+}
+
+.sidebar-nav {
+  padding: 14px 10px;
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.sidebar-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9.5px 12px;
+  text-decoration: none;
+  color: #64748b;
+  font-weight: 600;
+  font-size: 0.855rem;
+  border-radius: 12px;
+  margin-bottom: 4px;
+  border-left: 4px solid transparent;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sidebar-link:hover {
+  background-color: #f1f5f9;
+  color: #0f172a;
+}
+
+.sidebar-link.active {
+  background: #e0f2fe;
+  color: #0284c7;
+  border-left: 4px solid #0284c7;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(2, 132, 199, 0.12);
+  font-weight: 700;
+}
+
+.sidebar-link.active .sidebar-link-icon {
+  color: #0284c7;
+}
+
+.sidebar-link-icon {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: #64748b;
+}
+
+/* Central Admin Dashboard Theme */
+.centraladmin-page {
+  min-height: calc(100vh - 64px);
+  padding: 20px 24px 56px;
+  background: linear-gradient(135deg, #f0fdf9 0%, #e0f2fe 50%, #fdf2f8 100%);
+  color: #1e293b;
+}
+
+.centraladmin-container {
+  max-width: 1360px;
+  margin: 0 auto;
+}
+
+.cad-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+  flex-wrap: wrap;
+}
+
+.cad-title-icon-box {
+  width: 48px;
+  height: 48px;
+  background: #e0f2fe;
+  border: 1px solid #bae6fd;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(2, 132, 199, 0.12);
+}
+
+.cad-main-title {
+  margin: 0;
+  font-size: 1.55rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, #0284c7 0%, #059669 50%, #0f766e 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  letter-spacing: -0.02em;
+}
+
+.h-detail-login-pill-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1d4ed8;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: all 0.15s ease;
+}
+
+.h-detail-login-pill-link:hover {
+  background: #dbeafe;
+  border-color: #93c5fd;
+  color: #1e40af;
+}
+
+/* Pharmacy Workspace Container */
+.pharmacy-management-container {
+  min-height: calc(100vh - 64px);
+  padding: 24px;
+  background: radial-gradient(circle at top right, #ecfdf5, #f0fdfa, #f8fafc);
+  color: #0f172a;
+}
+
+.pharmacy-header {
+  margin-bottom: 24px;
+  background: rgba(255, 255, 255, 0.92);
+  padding: 20px 24px;
+  border-radius: 18px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.pharmacy-header h1 {
+  font-size: 1.5rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, #059669, #0d9488);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin: 0;
+}
+
+/* Smart Invoice Import Panel (.sii-*) */
+.sii-container {
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  border-radius: 14px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sii-step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: #ffffff;
+  color: #64748b;
+  border: 1px solid #cbd5e1;
+}
+
+.sii-step-pill.active {
+  background: #0284c7;
+  color: #ffffff;
+  border-color: #0284c7;
+}
+
+.sii-step-pill.done {
+  background: #dcfce7;
+  color: #166534;
+  border-color: #86efac;
+}
+
+.sii-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 26px 16px;
+  border: 2px dashed #7dd3fc;
+  border-radius: 12px;
+  background: #ffffff;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.sii-dropzone:hover,
+.sii-dropzone.drag-over {
+  border-color: #0284c7;
+  background: #f8fafc;
+}
+
+/* Collections KPI Bar Accents */
+.kpi-card-accent {
+  background: #ffffff;
+  padding: 18px 20px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+  position: relative;
+  overflow: hidden;
+}
+
+.kpi-card-accent::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 4px;
+  height: 100%;
+}
+
+.kpi-card-accent.sales::before {
+  background: #3b82f6;
+}
+.kpi-card-accent.refunds::before {
+  background: #ef4444;
+}
+.kpi-card-accent.net::before {
+  background: #8b5cf6;
+}
+.kpi-card-accent.profit::before {
+  background: #10b981;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
