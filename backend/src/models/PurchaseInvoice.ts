@@ -33,6 +33,11 @@ export interface IPurchaseInvoice extends Document {
     size: number;
     fileHash: string;
   };
+  pdfFileId: string;
+  pdfFilePath: string;
+  pdfUrl: string;
+  pdfFileName: string;
+  pdfSizeBytes: number;
   uploadDate: Date;
   uploadTime: string;
   status: PurchaseInvoiceStatus;
@@ -137,6 +142,11 @@ const PurchaseInvoiceSchema = new Schema<IPurchaseInvoice>(
       size: { type: Number, required: true },
       fileHash: { type: String, default: "", index: true },
     },
+    pdfFileId: { type: String, default: "", trim: true },
+    pdfFilePath: { type: String, default: "", trim: true },
+    pdfUrl: { type: String, default: "", trim: true },
+    pdfFileName: { type: String, default: "", trim: true },
+    pdfSizeBytes: { type: Number, default: 0 },
     uploadDate: {
       type: Date,
       default: Date.now,

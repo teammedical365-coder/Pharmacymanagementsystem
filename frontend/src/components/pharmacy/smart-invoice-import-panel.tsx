@@ -5,16 +5,20 @@ import {
   AlertCircle,
   AlertTriangle,
   CheckCircle2,
+  CloudUpload,
+  ExternalLink,
   Eye,
   FileSpreadsheet,
   FileText,
   Loader2,
   Plus,
+  ShieldCheck,
   Trash2,
   UploadCloud,
   X,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
+import { openSignedPurchaseInvoicePdf } from "@/lib/invoice-pdf";
 import { formatInr } from "@/lib/hostname-resolver";
 import type {
   PurchaseInvoiceRecord,
@@ -56,10 +60,23 @@ interface UploadApiResponse {
     vendorName: string;
     status: string;
   };
+  cloudStorageConfigured?: boolean;
+}
+
+interface CloudStorageStatus {
+  status: "uploaded" | "already_uploaded" | "skipped_unconfigured" | "failed";
+  uploaded: boolean;
+  statusCode?: number;
+  message?: string;
+  fileId?: string;
+  filePath?: string;
+  fileName?: string;
+  sizeBytes?: number;
 }
 
 interface BulkImportResponse {
   ok?: boolean;
+  message?: string;
   error?: string;
   summary?: {
     importedCount: number;
@@ -85,6 +102,7 @@ interface BulkImportResponse {
     }>;
   };
   invoice?: PurchaseInvoiceRecord;
+  cloudStorage?: CloudStorageStatus;
 }
 
 type Stage = "upload" | "processing" | "review" | "summary";
@@ -127,6 +145,13 @@ export function SmartInvoiceImportPanel({
   const [importing, setImporting] = useState(false);
   const [importSummary, setImportSummary] =
     useState<BulkImportResponse["summary"] | null>(null);
+  const [cloudStorageInfo, setCloudStorageInfo] =
+    useState<CloudStorageStatus | null>(null);
+  const [cloudStorageConfigured, setCloudStorageConfigured] = useState<
+    boolean | null
+  >(null);
+  const [openingSignedPdf, setOpeningSignedPdf] = useState(false);
+  const [pdfActionError, setPdfActionError] = useState<string | null>(null);
 
   useEffect(() => {
     return () => {
@@ -146,6 +171,8 @@ export function SmartInvoiceImportPanel({
     }
     setErrorMsg(null);
     setDuplicateInfo(null);
+    setPdfActionError(null);
+    setCloudStorageInfo(null);
     setSelectedFile(file);
   }
 
@@ -187,16 +214,21 @@ export function SmartInvoiceImportPanel({
       }
 
       if (!res.ok || !res.data?.ok || !res.data.invoice) {
-        setErrorMsg(
-          res.data?.message ||
-            res.data?.error ||
-            "Failed to extract PDF invoice."
-        );
+        const fallback =
+          res.status === 403
+            ? "Access denied (403): You do not have permission to upload purchase invoices."
+            : "Failed to extract PDF invoice.";
+        setErrorMsg(res.data?.message || res.data?.error || fallback);
         setStage("upload");
         setUploading(false);
         return;
       }
 
+      setCloudStorageConfigured(
+        typeof res.data.cloudStorageConfigured === "boolean"
+          ? res.data.cloudStorageConfigured
+          : null
+      );
       const inv = res.data.invoice;
       setInvoiceDoc(inv);
       setVendorId(inv.vendorId || res.data.matchedVendor?._id || "");
@@ -241,7 +273,11 @@ export function SmartInvoiceImportPanel({
         { credentials: "include" }
       );
       if (!response.ok) {
-        setErrorMsg("Could not load uploaded PDF preview.");
+        setErrorMsg(
+          response.status === 403
+            ? "Access denied (403): You do not have permission to preview this invoice PDF."
+            : "Could not load uploaded PDF preview."
+        );
         setLoadingPdf(false);
         return;
       }
@@ -334,14 +370,18 @@ export function SmartInvoiceImportPanel({
       );
 
       if (!res.ok || !res.data?.ok || !res.data.summary) {
-        setErrorMsg(
-          res.data?.error ?? "Bulk import failed. Verify required fields."
-        );
+        const fallback =
+          res.status === 403
+            ? "Access denied (403): You do not have permission to commit this purchase invoice."
+            : "Bulk import failed. Verify required fields.";
+        setErrorMsg(res.data?.message ?? res.data?.error ?? fallback);
         setImporting(false);
         return;
       }
 
       setImportSummary(res.data.summary);
+      setCloudStorageInfo(res.data.cloudStorage ?? null);
+      setPdfActionError(null);
       if (res.data.invoice) setInvoiceDoc(res.data.invoice);
       setStage("summary");
       onImportComplete();
@@ -364,6 +404,23 @@ export function SmartInvoiceImportPanel({
     setErrorMsg(null);
     setDuplicateInfo(null);
     setImportSummary(null);
+    setCloudStorageInfo(null);
+    setCloudStorageConfigured(null);
+    setPdfActionError(null);
+  }
+
+  async function handleViewAttachedPdf() {
+    if (!invoiceDoc) return;
+    setPdfActionError(null);
+    setOpeningSignedPdf(true);
+    try {
+      const result = await openSignedPurchaseInvoicePdf(invoiceDoc.id);
+      if (!result.ok) {
+        setPdfActionError(result.error);
+      }
+    } finally {
+      setOpeningSignedPdf(false);
+    }
   }
 
   const includedCount = rows.filter((r) => r.included).length;
@@ -539,6 +596,15 @@ export function SmartInvoiceImportPanel({
                   <li key={i}>{w}</li>
                 ))}
               </ul>
+            </div>
+          )}
+
+          {cloudStorageConfigured === false && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900 flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+              <span>
+                ImageKit cloud storage is not configured on the backend; PDF preview stays on local storage when committed.
+              </span>
             </div>
           )}
 
@@ -996,35 +1062,47 @@ export function SmartInvoiceImportPanel({
           </div>
 
           {/* Actions Footer */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <input
-              type="text"
-              placeholder="Optional remarks for purchase invoice..."
-              value={remarks}
-              onChange={(e) => setRemarks(e.target.value)}
-              className="flex-1 min-w-[220px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
-            />
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={resetPanel}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                Start Over
-              </button>
-              <button
-                type="button"
-                disabled={importing || includedCount === 0}
-                onClick={() => void handleBulkImport()}
-                className="btn-pharma-primary"
-              >
-                {importing ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <CheckCircle2 className="h-4 w-4" />
-                )}
-                Bulk Import {includedCount} Item(s) to Stock
-              </button>
+          <div className="space-y-2">
+            {importing && (
+              <div className="flex items-center justify-end gap-2 text-xs font-medium text-teal-700">
+                <CloudUpload className="h-4 w-4 animate-pulse" />
+                <span>
+                  Committing inventory stock and archiving invoice PDF securely to cloud storage...
+                </span>
+              </div>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <input
+                type="text"
+                placeholder="Optional remarks for purchase invoice..."
+                value={remarks}
+                onChange={(e) => setRemarks(e.target.value)}
+                className="flex-1 min-w-[220px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+              />
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={resetPanel}
+                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Start Over
+                </button>
+                <button
+                  type="button"
+                  disabled={importing || includedCount === 0}
+                  onClick={() => void handleBulkImport()}
+                  className="btn-pharma-primary"
+                >
+                  {importing ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="h-4 w-4" />
+                  )}
+                  {importing
+                    ? "Saving Stock & PDF..."
+                    : `Bulk Import ${includedCount} Item(s) to Stock`}
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -1054,6 +1132,77 @@ export function SmartInvoiceImportPanel({
               Upload Another PDF Invoice
             </button>
           </div>
+
+          {/* Cloud PDF Attachment Badge / Status */}
+          {cloudStorageInfo?.status === "failed" && (
+            <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+              <div>
+                <p className="font-semibold">
+                  Stock imported, but PDF upload to cloud storage failed
+                  {cloudStorageInfo.statusCode ? ` (HTTP ${cloudStorageInfo.statusCode})` : ""}
+                </p>
+                <p className="mt-0.5 text-rose-700">
+                  {cloudStorageInfo.message ||
+                    "Could not store invoice PDF on ImageKit. Local copy was preserved where available."}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {cloudStorageInfo?.status === "skipped_unconfigured" && (
+            <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+              <div>
+                <p className="font-semibold">Cloud PDF Upload Skipped</p>
+                <p className="mt-0.5">
+                  {cloudStorageInfo.message ||
+                    "ImageKit credentials are not configured; inventory was committed cleanly using local storage."}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {(invoiceDoc?.pdfFilePath ||
+            invoiceDoc?.pdfFileId ||
+            cloudStorageInfo?.uploaded) && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50/75 px-4 py-3 text-xs">
+              <div className="flex items-center gap-2 min-w-0 text-teal-900">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-teal-600" />
+                <div className="min-w-0">
+                  <span className="inline-flex items-center rounded-full bg-teal-100 px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wide text-teal-800 mr-2">
+                    Private Cloud PDF Attached
+                  </span>
+                  <span className="font-medium truncate">
+                    {invoiceDoc?.pdfFileName ||
+                      cloudStorageInfo?.fileName ||
+                      invoiceDoc?.uploadedPDF?.originalName ||
+                      "invoice.pdf"}
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={openingSignedPdf}
+                onClick={() => void handleViewAttachedPdf()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-teal-300 bg-white px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-50 disabled:opacity-60"
+              >
+                {openingSignedPdf ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <ExternalLink className="h-3.5 w-3.5" />
+                )}
+                View Attached PDF
+              </button>
+            </div>
+          )}
+
+          {pdfActionError && (
+            <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-800">
+              <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+              <span>{pdfActionError}</span>
+            </div>
+          )}
 
           <div className="grid grid-cols-3 gap-3">
             <div className="sii-stat-box ok">

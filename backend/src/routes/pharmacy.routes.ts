@@ -18,6 +18,7 @@ import {
   getPharmacyDashboardSummary,
   getPurchaseInvoiceDetail,
   getPurchaseInvoiceFile,
+  getPurchaseInvoiceSignedPdf,
   handleInvoiceUploadMiddleware,
   listConsumptionLogs,
   listInventory,
@@ -79,6 +80,10 @@ router.post(
   asyncHandler(bulkImportPurchaseInvoice)
 );
 router.get("/purchase-invoices", asyncHandler(listPurchaseInvoices));
+router.get(
+  "/purchase-invoices/:invoiceId/pdf",
+  asyncHandler(getPurchaseInvoiceSignedPdf)
+);
 router.get("/purchase-invoices/:id", asyncHandler(getPurchaseInvoiceDetail));
 router.delete("/purchase-invoices/:id", asyncHandler(deletePurchaseInvoice));
 

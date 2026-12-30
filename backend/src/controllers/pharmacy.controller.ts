@@ -30,7 +30,18 @@ import {
   generateWeeklyBillingCsv,
   generateWeeklyInventoryCsv,
 } from "../services/fsda-export.service.js";
-import { processInvoiceDocument } from "../services/invoice-extractor.service.js";
+import {
+  ImageKitServiceError,
+  buildSignedPdfUrl,
+  deleteImageKitFile,
+  isImageKitConfigured,
+  uploadPurchaseInvoicePdf as uploadPdfToImageKit,
+  type ImageKitUploadResult,
+} from "../services/imagekit.service.js";
+import {
+  processInvoiceDocument,
+  validateInvoicePdfUpload,
+} from "../services/invoice-extractor.service.js";
 import { generateNextDocNumber } from "../utils/counter.js";
 import {
   extractDuplicateField,
@@ -104,13 +115,18 @@ const invoiceUpload = multer({
   storage: invoiceStorage,
   limits: { fileSize: MAX_INVOICE_BYTES },
   fileFilter: (_req, file, cb) => {
-    const isPdfMime = file.mimetype === "application/pdf";
-    const isPdfExt = /\.pdf$/i.test(file.originalname || "");
-    if (!isPdfMime && !isPdfExt) {
+    const mime = String(file.mimetype || "")
+      .toLowerCase()
+      .split(";")[0]
+      .trim();
+    const ext = path.extname(file.originalname || "").toLowerCase();
+    const isPdfMime = mime === "application/pdf";
+    const hasValidExt = ext === "" || ext === ".pdf";
+    if (!isPdfMime || !hasValidExt) {
       cb(
         new InvoiceParseError(
           "INVALID_FILE_TYPE",
-          "Only PDF files are supported for smart invoice import."
+          "Only PDF files (application/pdf) are supported for smart invoice import."
         )
       );
       return;
@@ -1367,7 +1383,11 @@ export async function uploadPurchaseInvoicePdf(req: Request, res: Response) {
   let fileBuffer: Buffer;
   try {
     fileBuffer = fs.readFileSync(req.file.path);
-    validatePdfBuffer(fileBuffer, { maxBytes: MAX_INVOICE_BYTES });
+    validateInvoicePdfUpload({
+      buffer: fileBuffer,
+      mimeType: req.file.mimetype,
+      maxBytes: MAX_INVOICE_BYTES,
+    });
   } catch (valErr) {
     cleanupUploadedFile(req.file.path);
     const code =
@@ -1397,6 +1417,7 @@ export async function uploadPurchaseInvoicePdf(req: Request, res: Response) {
     const allowOcrFallback = req.body?.useOcr !== "false";
     processed = await processInvoiceDocument({
       buffer: fileBuffer,
+      mimeType: req.file.mimetype,
       vendors: vendorsList,
       existingInventory,
       allowOcrFallback,
@@ -1578,6 +1599,7 @@ export async function uploadPurchaseInvoicePdf(req: Request, res: Response) {
     medicines: medicinesList,
     matchedVendor: processed.matchedVendor,
     extractionMeta: processed.extractionMeta,
+    cloudStorageConfigured: isImageKitConfigured(),
   });
 }
 
@@ -1602,24 +1624,119 @@ export async function getPurchaseInvoiceFile(req: Request, res: Response) {
       };
 
   const invoice = await PurchaseInvoice.findOne(query).lean();
-  if (!invoice || !invoice.uploadedPDF?.storagePath) {
+  if (!invoice) {
     throw new HttpError(404, "Invoice PDF record not found.");
   }
 
-  const rootDir = getUploadsRootDir();
-  const resolved = path.resolve(rootDir, invoice.uploadedPDF.storagePath);
-  if (!resolved.startsWith(rootDir) || !fs.existsSync(resolved)) {
-    throw new HttpError(404, "Invoice PDF file missing on server storage.");
+  const safeName = (
+    invoice.pdfFileName ||
+    invoice.uploadedPDF?.originalName ||
+    "invoice.pdf"
+  ).replace(/["\r\n]/g, "");
+
+  if (invoice.uploadedPDF?.storagePath) {
+    const rootDir = getUploadsRootDir();
+    const resolved = path.resolve(rootDir, invoice.uploadedPDF.storagePath);
+    if (resolved.startsWith(rootDir) && fs.existsSync(resolved)) {
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", `inline; filename="${safeName}"`);
+      res.setHeader("Cache-Control", "no-store, private");
+      fs.createReadStream(resolved).pipe(res);
+      return;
+    }
   }
 
-  const safeName = (invoice.uploadedPDF.originalName || "invoice.pdf").replace(
-    /["\r\n]/g,
-    ""
-  );
-  res.setHeader("Content-Type", "application/pdf");
-  res.setHeader("Content-Disposition", `inline; filename="${safeName}"`);
-  res.setHeader("Cache-Control", "private, max-age=300");
-  fs.createReadStream(resolved).pipe(res);
+  if (invoice.pdfFilePath && isImageKitConfigured()) {
+    const signedUrl = buildSignedPdfUrl(invoice.pdfFilePath, 60);
+    const upstream = await fetch(signedUrl, {
+      headers: { Accept: "application/pdf" },
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!upstream.ok) {
+      throw new HttpError(
+        upstream.status === 403 || upstream.status === 401 ? 502 : upstream.status,
+        `Failed to retrieve PDF from cloud storage (${upstream.status}).`
+      );
+    }
+    const buf = Buffer.from(await upstream.arrayBuffer());
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `inline; filename="${safeName}"`);
+    res.setHeader("Cache-Control", "no-store, private");
+    res.send(buf);
+    return;
+  }
+
+  throw new HttpError(404, "Invoice PDF file missing on server storage.");
+}
+
+export async function getPurchaseInvoiceSignedPdf(req: Request, res: Response) {
+  const { tenantId, branchId } = requireBranchOperationIds(req);
+  const { invoiceId } = req.params;
+  if (!Types.ObjectId.isValid(invoiceId)) {
+    throw new HttpError(400, "Invalid purchase invoice ID.");
+  }
+
+  res.setHeader("Cache-Control", "no-store, private");
+  await connectDB();
+
+  const isMaster =
+    req.access?.user.role === "HQ_ADMIN" ||
+    req.access?.user.role === "SUPER_ADMIN";
+
+  const query = isMaster
+    ? {
+        _id: new Types.ObjectId(invoiceId),
+        tenantId: new Types.ObjectId(tenantId),
+      }
+    : {
+        _id: new Types.ObjectId(invoiceId),
+        tenantId: new Types.ObjectId(tenantId),
+        branchId: new Types.ObjectId(branchId),
+      };
+
+  const invoice = await PurchaseInvoice.findOne(query).lean();
+  if (!invoice) {
+    throw new HttpError(404, "Purchase invoice not found.");
+  }
+
+  if (invoice.pdfFilePath) {
+    if (!isImageKitConfigured()) {
+      throw new HttpError(
+        503,
+        "ImageKit cloud storage is not configured on the backend to sign this PDF URL."
+      );
+    }
+    const signedUrl = buildSignedPdfUrl(invoice.pdfFilePath, 300);
+    res.json({
+      ok: true,
+      source: "imagekit",
+      signedUrl,
+      url: signedUrl,
+      expiresInSeconds: 300,
+      fileName:
+        invoice.pdfFileName || invoice.uploadedPDF?.originalName || "invoice.pdf",
+    });
+    return;
+  }
+
+  if (invoice.uploadedPDF?.storagePath) {
+    const rootDir = getUploadsRootDir();
+    const resolved = path.resolve(rootDir, invoice.uploadedPDF.storagePath);
+    if (resolved.startsWith(rootDir) && fs.existsSync(resolved)) {
+      const localUrl = `/api/v1/pharmacy/purchase-invoice/${invoice._id.toString()}/file`;
+      res.json({
+        ok: true,
+        source: "local",
+        signedUrl: localUrl,
+        url: localUrl,
+        expiresInSeconds: 300,
+        fileName: invoice.uploadedPDF.originalName || "invoice.pdf",
+      });
+      return;
+    }
+  }
+
+  throw new HttpError(404, "No PDF file is attached to this purchase invoice.");
 }
 
 interface BulkImportRowPayload {
@@ -1686,6 +1803,109 @@ export async function bulkImportPurchaseInvoice(req: Request, res: Response) {
   const rowsInput = Array.isArray(body.rows) ? body.rows : [];
   if (rowsInput.length === 0) {
     throw new HttpError(400, "No medicine rows supplied for import.");
+  }
+
+  const existingInv = await PurchaseInvoice.findOne({
+    _id: new Types.ObjectId(id),
+    ...scope,
+  }).lean();
+  if (!existingInv) {
+    throw new HttpError(404, "Purchase invoice not found.");
+  }
+
+  let cloudStorage: {
+    status:
+      | "uploaded"
+      | "already_uploaded"
+      | "skipped_unconfigured"
+      | "failed";
+    uploaded: boolean;
+    statusCode?: number;
+    message?: string;
+    fileId?: string;
+    filePath?: string;
+    fileName?: string;
+    sizeBytes?: number;
+  };
+  let uploadedImageKit: ImageKitUploadResult | null = null;
+  let uploadedLocalPathToCleanup: string | null = null;
+
+  if (existingInv.pdfFileId && existingInv.pdfFilePath) {
+    cloudStorage = {
+      status: "already_uploaded",
+      uploaded: true,
+      fileId: existingInv.pdfFileId,
+      filePath: existingInv.pdfFilePath,
+      fileName:
+        existingInv.pdfFileName || existingInv.uploadedPDF?.originalName || "",
+      sizeBytes:
+        existingInv.pdfSizeBytes || existingInv.uploadedPDF?.size || 0,
+    };
+  } else if (!isImageKitConfigured()) {
+    cloudStorage = {
+      status: "skipped_unconfigured",
+      uploaded: false,
+      message:
+        "ImageKit cloud storage is not configured (missing environment variables); stock was imported and PDF remains on local storage.",
+    };
+  } else if (existingInv.uploadedPDF?.storagePath) {
+    const rootDir = getUploadsRootDir();
+    const resolvedLocal = path.resolve(
+      rootDir,
+      existingInv.uploadedPDF.storagePath
+    );
+    if (resolvedLocal.startsWith(rootDir) && fs.existsSync(resolvedLocal)) {
+      try {
+        const pdfBuffer = fs.readFileSync(resolvedLocal);
+        validatePdfBuffer(pdfBuffer, { maxBytes: MAX_INVOICE_BYTES });
+        uploadedImageKit = await uploadPdfToImageKit({
+          buffer: pdfBuffer,
+          fileName:
+            existingInv.uploadedPDF.originalName ||
+            `${body.invoiceNumber || existingInv.invoiceNumber || "invoice"}.pdf`,
+          tenantId,
+          branchId,
+        });
+        uploadedLocalPathToCleanup = resolvedLocal;
+        cloudStorage = {
+          status: "uploaded",
+          uploaded: true,
+          fileId: uploadedImageKit.fileId,
+          filePath: uploadedImageKit.filePath,
+          fileName: uploadedImageKit.name,
+          sizeBytes: uploadedImageKit.size,
+        };
+      } catch (uploadErr) {
+        const statusCode =
+          uploadErr instanceof ImageKitServiceError
+            ? uploadErr.statusCode
+            : 502;
+        const message =
+          uploadErr instanceof Error
+            ? uploadErr.message
+            : "Failed to upload invoice PDF to ImageKit.";
+        cloudStorage = {
+          status: "failed",
+          uploaded: false,
+          statusCode,
+          message,
+        };
+      }
+    } else {
+      cloudStorage = {
+        status: "failed",
+        uploaded: false,
+        statusCode: 404,
+        message: "Source PDF file is unavailable on server disk for cloud sync.",
+      };
+    }
+  } else {
+    cloudStorage = {
+      status: "failed",
+      uploaded: false,
+      statusCode: 404,
+      message: "No local PDF file found on invoice record for cloud upload.",
+    };
   }
 
   const importedItems: Array<Record<string, unknown>> = [];
@@ -2150,6 +2370,16 @@ export async function bulkImportPurchaseInvoice(req: Request, res: Response) {
         invoice.status = "Completed";
       }
 
+      if (uploadedImageKit) {
+        invoice.pdfFileId = uploadedImageKit.fileId;
+        invoice.pdfFilePath = uploadedImageKit.filePath;
+        invoice.pdfUrl = uploadedImageKit.url;
+        invoice.pdfFileName =
+          uploadedImageKit.name || invoice.uploadedPDF?.originalName || "";
+        invoice.pdfSizeBytes =
+          uploadedImageKit.size || invoice.uploadedPDF?.size || 0;
+      }
+
       await invoice.save({ session });
 
       if (
@@ -2182,6 +2412,7 @@ export async function bulkImportPurchaseInvoice(req: Request, res: Response) {
           skippedCount: skippedRows.length,
           failedCount: failedRows.length,
           status: invoice.status,
+          cloudStorageStatus: cloudStorage.status,
         },
         session,
       });
@@ -2191,6 +2422,15 @@ export async function bulkImportPurchaseInvoice(req: Request, res: Response) {
         id: invoice._id.toString(),
       };
     });
+
+    if (uploadedLocalPathToCleanup) {
+      cleanupUploadedFile(uploadedLocalPathToCleanup);
+    }
+  } catch (txErr) {
+    if (uploadedImageKit?.fileId) {
+      await deleteImageKitFile(uploadedImageKit.fileId);
+    }
+    throw txErr;
   } finally {
     await session.endSession();
   }
@@ -2206,6 +2446,7 @@ export async function bulkImportPurchaseInvoice(req: Request, res: Response) {
       failedRows,
     },
     invoice: updatedInvoiceData,
+    cloudStorage,
   });
 }
 
@@ -2312,6 +2553,9 @@ export async function deletePurchaseInvoice(req: Request, res: Response) {
     if (filePath.startsWith(getUploadsRootDir())) {
       cleanupUploadedFile(filePath);
     }
+  }
+  if (invoice.pdfFileId) {
+    await deleteImageKitFile(invoice.pdfFileId);
   }
 
   await writeBranchAuditLog({

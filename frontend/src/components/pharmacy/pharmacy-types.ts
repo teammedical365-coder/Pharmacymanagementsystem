@@ -156,6 +156,11 @@ export interface PurchaseInvoiceRecord {
     originalName: string;
     size: number;
   };
+  pdfFileId?: string;
+  pdfFilePath?: string;
+  pdfUrl?: string;
+  pdfFileName?: string;
+  pdfSizeBytes?: number;
   extractionMeta?: {
     method?: string;
     pageCount?: number;

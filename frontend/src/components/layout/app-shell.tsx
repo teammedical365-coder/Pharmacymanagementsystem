@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   AlertTriangle,
+  ArrowLeftRight,
   BarChart3,
   Boxes,
   Building2,
@@ -14,6 +15,7 @@ import {
   FileText,
   LayoutDashboard,
   Loader2,
+  Lock,
   LogOut,
   Menu,
   RotateCcw,
@@ -23,6 +25,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
+import type { TenantModules } from "@/lib/auth";
 import type { UserRole } from "@/lib/auth-token";
 import { cn, getCurrentIndianFiscalYear, getInitials } from "@/lib/utils";
 import { useThemeBranding } from "@/components/providers/theme-provider";
@@ -43,6 +46,7 @@ interface AppShellProps {
     subdomain: string;
     plan: string;
     status: string;
+    modules?: Partial<TenantModules>;
   } | null;
   branch?: {
     name: string;
@@ -61,6 +65,7 @@ interface NavItem {
   href: string;
   icon: typeof LayoutDashboard;
   themeClass?: string;
+  locked?: boolean;
 }
 
 const ROLE_LABELS: Record<UserRole, string> = {
@@ -96,11 +101,16 @@ function getPageTitleFromPath(pathname: string, fallbackTitle: string): string {
   if (pathname.endsWith("/purchase-invoices")) return "Purchase Invoices";
   if (pathname.endsWith("/vendor-returns")) return "Vendor Returns";
   if (pathname.endsWith("/collections")) return "Pharmacy Collections";
+  if (pathname.endsWith("/stock-transfers")) return "Stock Transfers";
   if (pathname.endsWith("/oversight")) return "Network Oversight";
   return fallbackTitle;
 }
 
-function getNavItems(tier: ConsoleTier, role: UserRole): NavItem[] {
+function getNavItems(
+  tier: ConsoleTier,
+  role: UserRole,
+  stockTransferEnabled: boolean
+): NavItem[] {
   if (tier === "SUPER_ADMIN") {
     return [
       {
@@ -157,6 +167,13 @@ function getNavItems(tier: ConsoleTier, role: UserRole): NavItem[] {
         themeClass: "pharma-sidebar-link",
       },
       {
+        label: "Stock Transfers",
+        href: "/hq/stock-transfers",
+        icon: ArrowLeftRight,
+        themeClass: "pharma-sidebar-link",
+        locked: !stockTransferEnabled,
+      },
+      {
         label: "Network Oversight",
         href: "/hq/oversight",
         icon: BarChart3,
@@ -187,6 +204,17 @@ function getNavItems(tier: ConsoleTier, role: UserRole): NavItem[] {
       icon: Boxes,
       themeClass: "pharma-sidebar-link",
     },
+    ...(role !== "CASHIER"
+      ? [
+          {
+            label: "Stock Transfers",
+            href: "/branch/stock-transfers",
+            icon: ArrowLeftRight,
+            themeClass: "pharma-sidebar-link",
+            locked: !stockTransferEnabled,
+          },
+        ]
+      : []),
     {
       label: "Manage Vendors",
       href: "/branch/vendors",
@@ -260,7 +288,8 @@ export function AppShell({
   const branding = useThemeBranding();
 
   const fiscalYearLabel = getCurrentIndianFiscalYear();
-  const navItems = getNavItems(tier, user.role);
+  const stockTransferEnabled = tenant?.modules?.stock_transfer !== false;
+  const navItems = getNavItems(tier, user.role, stockTransferEnabled);
   const tierMeta = TIER_TITLES[tier];
   const pageTitle = getPageTitleFromPath(pathname, tierMeta.title);
   const isSuperAdminShell = tier === "SUPER_ADMIN";
@@ -396,11 +425,18 @@ export function AppShell({
               onClick={() => {
                 if (isMobile) setMobileOpen(false);
               }}
-              title={collapsed && !isMobile ? item.label : undefined}
+              title={
+                collapsed && !isMobile
+                  ? item.locked
+                    ? `${item.label} (Locked)`
+                    : item.label
+                  : undefined
+              }
               className={cn(
                 "sidebar-link",
                 item.themeClass,
                 isActive && "active",
+                item.locked && !isActive && "opacity-80",
                 collapsed && !isMobile && "justify-center px-3"
               )}
             >
@@ -408,7 +444,15 @@ export function AppShell({
                 <Icon className="h-[18px] w-[18px]" />
               </span>
               {(!collapsed || isMobile) && (
-                <span className="sidebar-link-text">{item.label}</span>
+                <>
+                  <span className="sidebar-link-text">{item.label}</span>
+                  {item.locked && (
+                    <Lock
+                      className="ml-auto h-3.5 w-3.5 shrink-0 text-amber-500"
+                      aria-label="Module locked"
+                    />
+                  )}
+                </>
               )}
             </Link>
           );

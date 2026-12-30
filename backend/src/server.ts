@@ -1,9 +1,18 @@
+import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
 import { createApp } from "./app.js";
 import { connectDB, disconnectDB } from "./config/db.js";
 
-dotenv.config({ path: path.resolve(process.cwd(), ".env.local") });
+const serverDir = path.dirname(fileURLToPath(import.meta.url));
+const cwdEnvLocal = path.resolve(process.cwd(), ".env.local");
+const pkgEnvLocal = path.resolve(serverDir, "..", ".env.local");
+if (fs.existsSync(cwdEnvLocal)) {
+  dotenv.config({ path: cwdEnvLocal });
+} else if (fs.existsSync(pkgEnvLocal)) {
+  dotenv.config({ path: pkgEnvLocal });
+}
 dotenv.config();
 
 const port = Number(process.env.PORT ?? 5000);

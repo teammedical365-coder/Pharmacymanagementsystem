@@ -13,10 +13,11 @@ import {
   Loader2,
   Lock,
   Mail,
+  PackageCheck,
   Phone,
+  ReceiptText,
   ShieldCheck,
   TrendingUp,
-  Users,
 } from "lucide-react";
 import { useThemeBranding } from "@/components/providers/theme-provider";
 import { BrandMark } from "@/components/ui/brand-mark";
@@ -148,30 +149,30 @@ export function LoginForm({ nextPath, activeSession }: LoginFormProps) {
           <div className="med-feature-stack">
             <div className="med-hero-text mb-3">
               <h1>
-                Smarter Healthcare
+                Smarter Pharmacy
                 <br />
-                <span className="text-teal">Better Tomorrow</span>
+                <span className="text-teal">Better Control</span>
               </h1>
             </div>
 
             <div className="med-feature-card">
               <div className="med-feature-icon feat-teal">
-                <ShieldCheck className="h-4 w-4" />
+                <PackageCheck className="h-4 w-4" />
               </div>
               <div className="med-feature-info">
-                <h4>Secure &amp; Protected</h4>
-                <p>Encrypted connections &amp; role-based access control</p>
+                <h4>Batch &amp; Expiry Control</h4>
+                <p>Track stock, batches &amp; expiry alerts live</p>
               </div>
               <span className="med-status-pulse pulse-teal" />
             </div>
 
             <div className="med-feature-card">
               <div className="med-feature-icon feat-purple">
-                <Users className="h-4 w-4" />
+                <ReceiptText className="h-4 w-4" />
               </div>
               <div className="med-feature-info">
-                <h4>Smart Management</h4>
-                <p>Streamline pharmacy operations, GST &amp; stock</p>
+                <h4>Smart Invoice &amp; Billing</h4>
+                <p>Auto-import PDF bills &amp; print GST receipts</p>
               </div>
               <span className="med-status-pulse pulse-purple" />
             </div>
@@ -181,8 +182,8 @@ export function LoginForm({ nextPath, activeSession }: LoginFormProps) {
                 <TrendingUp className="h-4 w-4" />
               </div>
               <div className="med-feature-info">
-                <h4>Better Insights</h4>
-                <p>Data-driven decisions for every pharmacy outlet</p>
+                <h4>Multi-Outlet Insights</h4>
+                <p>Monitor collections, profit &amp; low stock</p>
               </div>
               <span className="med-status-pulse pulse-blue" />
             </div>
@@ -199,7 +200,7 @@ export function LoginForm({ nextPath, activeSession }: LoginFormProps) {
 
             <div className="med-trusted-badge">
               <Building2 className="h-3.5 w-3.5 text-teal-600 shrink-0" />
-              <span>Trusted by 1000+ Healthcare Professionals</span>
+              <span>Built for Retail &amp; Multi-Outlet Pharmacies</span>
             </div>
 
             <div className="med-ecg-svg-track" aria-hidden="true">
@@ -229,20 +230,14 @@ export function LoginForm({ nextPath, activeSession }: LoginFormProps) {
           </div>
         </div>
 
-        {/* Center Section: Medical Hologram Stage with Rotating Halo */}
-        <div className="med-center-doctor-stage" aria-hidden="true">
+        {/* Center Section: Pharmacy Counter Hero Visual */}
+        <div className="med-center-doctor-stage">
           <div className="med-doctor-container">
-            <div className="med-hologram-halo">
-              <div className="med-halo-ring" />
-              <div className="med-halo-ring-inner" />
-              <div className="med-halo-glow-center" />
-            </div>
-
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/assets/hologram_surgeon_feathered.png"
-              alt=""
-              className="med-doctor-img"
+              src="/assets/pharmacy-login-hero.png"
+              alt="Modern pharmacy counter managed with Medical 365"
+              className="med-doctor-img object-cover object-top"
             />
           </div>
         </div>

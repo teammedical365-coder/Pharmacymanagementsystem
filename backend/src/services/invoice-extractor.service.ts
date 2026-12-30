@@ -5,9 +5,33 @@ import {
   parseExpiryValue,
   parseIndianNumber,
   parseInvoice,
+  validatePdfBuffer,
   type ParsedInvoiceItem,
   type ParsedInvoiceMetadata,
 } from "../utils/invoice-parser.js";
+
+export const MAX_INVOICE_PDF_BYTES = 10 * 1024 * 1024;
+
+export function validateInvoicePdfUpload(params: {
+  buffer: Buffer;
+  mimeType?: string;
+  maxBytes?: number;
+}): void {
+  const maxBytes = params.maxBytes ?? MAX_INVOICE_PDF_BYTES;
+  if (params.mimeType !== undefined) {
+    const normalizedMime = String(params.mimeType)
+      .toLowerCase()
+      .split(";")[0]
+      .trim();
+    if (normalizedMime !== "application/pdf") {
+      throw new InvoiceParseError(
+        "INVALID_FILE_TYPE",
+        "Only PDF files (application/pdf) are supported for smart invoice import."
+      );
+    }
+  }
+  validatePdfBuffer(params.buffer, { maxBytes });
+}
 
 export interface ExistingInventoryCandidate {
   _id: unknown;
@@ -504,16 +528,20 @@ Return STRICT JSON ONLY matching this schema:
 
 export async function processInvoiceDocument(params: {
   buffer: Buffer;
+  mimeType?: string;
   vendors?: VendorCandidate[];
   existingInventory?: ExistingInventoryCandidate[];
   allowOcrFallback?: boolean;
 }) {
   const {
     buffer,
+    mimeType,
     vendors = [],
     existingInventory = [],
     allowOcrFallback = true,
   } = params;
+
+  validateInvoicePdfUpload({ buffer, mimeType, maxBytes: MAX_INVOICE_PDF_BYTES });
 
   const initialParsed = await parseInvoice(buffer, {});
 

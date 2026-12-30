@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import {
   AlertCircle,
+  ExternalLink,
   Eye,
   FileText,
   Loader2,
@@ -11,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
+import { openSignedPurchaseInvoicePdf } from "@/lib/invoice-pdf";
 import { formatInr, formatShortDate } from "@/lib/hostname-resolver";
 import type {
   PurchaseInvoiceRecord,
@@ -32,6 +34,7 @@ export function PurchaseInvoiceHistoryPanel() {
 
   const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
   const [pdfTitle, setPdfTitle] = useState("");
+  const [openingPdfId, setOpeningPdfId] = useState<string | null>(null);
 
   useEffect(() => {
     return () => {
@@ -102,7 +105,11 @@ export function PurchaseInvoiceHistoryPanel() {
         credentials: "include",
       });
       if (!res.ok) {
-        setErrorMsg("PDF preview unavailable.");
+        setErrorMsg(
+          res.status === 403
+            ? "Access denied (403): You do not have permission to preview this invoice PDF."
+            : "PDF preview unavailable."
+        );
         return;
       }
       const blob = await res.blob();
@@ -110,6 +117,19 @@ export function PurchaseInvoiceHistoryPanel() {
       setPdfTitle(inv.uploadedPDF?.originalName || inv.invoiceNumber || "Invoice.pdf");
     } catch {
       setErrorMsg("Network error loading PDF preview.");
+    }
+  }
+
+  async function handleViewSignedPdf(inv: PurchaseInvoiceRecord) {
+    setErrorMsg(null);
+    setOpeningPdfId(inv.id);
+    try {
+      const result = await openSignedPurchaseInvoicePdf(inv.id);
+      if (!result.ok) {
+        setErrorMsg(result.error);
+      }
+    } finally {
+      setOpeningPdfId(null);
     }
   }
 
@@ -284,14 +304,33 @@ export function PurchaseInvoiceHistoryPanel() {
                         >
                           Items
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => void handlePreviewPdf(inv)}
-                          className="rounded-lg border border-sky-200 bg-sky-50 p-1.5 text-sky-700 hover:bg-sky-100"
-                          title="Preview uploaded PDF"
-                        >
-                          <Eye className="h-3.5 w-3.5" />
-                        </button>
+                        {Boolean(inv.pdfFilePath || inv.pdfFileId) ? (
+                          <button
+                            type="button"
+                            disabled={openingPdfId === inv.id}
+                            onClick={() => void handleViewSignedPdf(inv)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 font-semibold text-teal-700 hover:bg-teal-100 disabled:opacity-60"
+                            title="Open signed cloud invoice PDF"
+                          >
+                            {openingPdfId === inv.id ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <ExternalLink className="h-3.5 w-3.5" />
+                            )}
+                            View PDF
+                          </button>
+                        ) : (
+                          inv.uploadedPDF?.originalName && (
+                            <button
+                              type="button"
+                              onClick={() => void handlePreviewPdf(inv)}
+                              className="rounded-lg border border-sky-200 bg-sky-50 p-1.5 text-sky-700 hover:bg-sky-100"
+                              title="Preview local draft PDF"
+                            >
+                              <Eye className="h-3.5 w-3.5" />
+                            </button>
+                          )
+                        )}
                         {inv.status === "Pending" && (
                           <button
                             type="button"
