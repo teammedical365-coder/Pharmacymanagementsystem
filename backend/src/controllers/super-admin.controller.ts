@@ -10,6 +10,8 @@ import {
 } from "../utils/jwt.js";
 import {
   RESERVED_TENANT_SLUGS,
+  buildTenantPortalUrl,
+  sanitizeExternalCustomDomain,
   serializeTenantBranding,
 } from "../utils/tenant-resolver.js";
 import { HttpError } from "../middleware/error.middleware.js";
@@ -54,6 +56,46 @@ const MODULE_KEYS: TenantModuleKey[] = [
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function resolveRequestHost(req: Request): string | null {
+  const forwardedHost = req.headers["x-forwarded-host"];
+  if (typeof forwardedHost === "string" && forwardedHost.trim().length > 0) {
+    return forwardedHost.split(",")[0]?.trim() || null;
+  }
+  if (Array.isArray(forwardedHost) && forwardedHost.length > 0) {
+    return forwardedHost[0]?.trim() || null;
+  }
+  const originHeader = req.headers.origin;
+  if (typeof originHeader === "string" && originHeader.trim().length > 0) {
+    try {
+      return new URL(originHeader).host || null;
+    } catch {
+      // Ignore malformed origin header and fall back to host header
+    }
+  }
+  const hostHeader = req.headers.host;
+  return typeof hostHeader === "string" && hostHeader.trim().length > 0
+    ? hostHeader.trim()
+    : null;
+}
+
+function assertValidExternalCustomDomain(
+  rawDomain: string | null | undefined,
+  slug: string
+): string | undefined {
+  const trimmed = rawDomain?.trim().toLowerCase() ?? "";
+  if (!trimmed) {
+    return undefined;
+  }
+  const cleaned = sanitizeExternalCustomDomain(trimmed, slug);
+  if (!cleaned) {
+    throw new HttpError(
+      400,
+      `Custom domain cannot be an internal platform subdomain (such as *.pms.medical365.in, *.vercel.app, or localhost). Leave Custom Domain blank to use path-based /${slug}/login.`
+    );
+  }
+  return cleaned;
 }
 
 function getClientIp(req: Request): string {
@@ -207,21 +249,29 @@ export async function getOverview(req: Request, res: Response) {
       lockedBranches,
       totalUsers,
     },
-    recentTenants: recentTenantsAgg.map((t) => ({
-      id: t._id.toString(),
-      name: t.name,
-      slug: t.slug,
-      subdomain: t.subdomain,
-      customDomain: t.customDomain ?? null,
-      plan: t.plan,
-      status: t.status,
-      maxSubBranches: t.maxSubBranches,
-      whiteLabelEnabled: Boolean(t.modules?.white_label),
-      primaryColor: t.branding?.primaryColor ?? "#0F766E",
-      branchCount: t.branchCount,
-      subBranchCount: t.subBranchCount,
-      createdAt: t.createdAt,
-    })),
+    recentTenants: recentTenantsAgg.map((t) => {
+      const slug = t.slug || t.subdomain;
+      return {
+        id: t._id.toString(),
+        name: t.name,
+        slug,
+        subdomain: t.subdomain,
+        customDomain: t.customDomain ?? null,
+        portalUrl: buildTenantPortalUrl({
+          slug,
+          customDomain: t.customDomain,
+          requestHost: resolveRequestHost(req),
+        }),
+        plan: t.plan,
+        status: t.status,
+        maxSubBranches: t.maxSubBranches,
+        whiteLabelEnabled: Boolean(t.modules?.white_label),
+        primaryColor: t.branding?.primaryColor ?? "#0F766E",
+        branchCount: t.branchCount,
+        subBranchCount: t.subBranchCount,
+        createdAt: t.createdAt,
+      };
+    }),
   });
 }
 
@@ -366,6 +416,11 @@ export async function listTenants(req: Request, res: Response) {
         slug: t.slug,
         subdomain: t.subdomain,
         customDomain: t.customDomain ?? null,
+        portalUrl: buildTenantPortalUrl({
+          slug: t.slug || t.subdomain,
+          customDomain: t.customDomain,
+          requestHost: resolveRequestHost(req),
+        }),
         status: t.status,
         lockReason: t.lockReason ?? null,
         plan: t.plan,
@@ -467,6 +522,11 @@ export async function createTenant(req: Request, res: Response) {
     );
   }
 
+  const validatedCustomDomain = assertValidExternalCustomDomain(
+    parsed.customDomain,
+    normalizedSlug
+  );
+
   await connectDB();
 
   // Ensure collections and indexes exist before running multi-document transaction
@@ -494,8 +554,8 @@ export async function createTenant(req: Request, res: Response) {
             name: parsed.name,
             slug: normalizedSlug,
             subdomain: parsed.subdomain,
-            ...(parsed.customDomain
-              ? { customDomain: parsed.customDomain }
+            ...(validatedCustomDomain
+              ? { customDomain: validatedCustomDomain }
               : {}),
             status: "ACTIVE",
             lockReason: null,
@@ -584,6 +644,11 @@ export async function createTenant(req: Request, res: Response) {
           slug: tenant.slug,
           subdomain: tenant.subdomain,
           customDomain: tenant.customDomain ?? null,
+          portalUrl: buildTenantPortalUrl({
+            slug: tenant.slug || tenant.subdomain,
+            customDomain: tenant.customDomain,
+            requestHost: resolveRequestHost(req),
+          }),
           status: tenant.status,
           plan: tenant.plan,
           maxSubBranches: tenant.maxSubBranches,
@@ -740,6 +805,11 @@ export async function getTenantDetail(req: Request, res: Response) {
       slug: tenant.slug,
       subdomain: tenant.subdomain,
       customDomain: tenant.customDomain ?? null,
+      portalUrl: buildTenantPortalUrl({
+        slug: tenant.slug || tenant.subdomain,
+        customDomain: tenant.customDomain,
+        requestHost: resolveRequestHost(req),
+      }),
       status: tenant.status,
       lockReason: tenant.lockReason ?? null,
       plan: tenant.plan,
@@ -859,8 +929,10 @@ export async function updateTenantSubscription(req: Request, res: Response) {
   tenant.maxSubBranches = parsed.maxSubBranches;
 
   if (parsed.customDomain !== undefined) {
-    const cleanedDomain = parsed.customDomain?.trim().toLowerCase() ?? "";
-    tenant.customDomain = cleanedDomain || undefined;
+    tenant.customDomain = assertValidExternalCustomDomain(
+      parsed.customDomain,
+      tenant.slug || tenant.subdomain
+    );
   }
 
   if (parsed.branding) {
@@ -924,6 +996,11 @@ export async function updateTenantSubscription(req: Request, res: Response) {
       plan: tenant.plan,
       maxSubBranches: tenant.maxSubBranches,
       customDomain: tenant.customDomain ?? null,
+      portalUrl: buildTenantPortalUrl({
+        slug: tenant.slug || tenant.subdomain,
+        customDomain: tenant.customDomain,
+        requestHost: resolveRequestHost(req),
+      }),
       branding: after.branding,
     },
   });
@@ -1842,9 +1919,10 @@ export async function updateTenantBranding(req: Request, res: Response) {
   }
 
   if (parsed.customDomain !== undefined) {
-    tenant.customDomain = parsed.customDomain?.trim()
-      ? parsed.customDomain.trim().toLowerCase()
-      : undefined;
+    tenant.customDomain = assertValidExternalCustomDomain(
+      parsed.customDomain,
+      tenant.slug || tenant.subdomain
+    );
   }
 
   try {
@@ -1882,6 +1960,11 @@ export async function updateTenantBranding(req: Request, res: Response) {
     branding: serializeTenantBranding(tenant.branding),
     whiteLabelEnabled: Boolean(tenant.modules.white_label),
     customDomain: tenant.customDomain ?? null,
+    portalUrl: buildTenantPortalUrl({
+      slug: tenant.slug || tenant.subdomain,
+      customDomain: tenant.customDomain,
+      requestHost: resolveRequestHost(req),
+    }),
   });
 }
 

@@ -236,7 +236,7 @@ export default async function SuperAdminOverviewPage() {
                           </Link>
                         </div>
                         <TenantPortalPill
-                          slug={tenant.subdomain || tenant.slug}
+                          slug={tenant.slug || tenant.subdomain}
                           customDomain={tenant.customDomain}
                         />
                       </td>

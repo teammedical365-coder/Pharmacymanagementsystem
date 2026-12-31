@@ -27,6 +27,7 @@ import type { TenantModuleKey, TenantModules } from "@/lib/auth";
 import { BrandMark } from "@/components/ui/brand-mark";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { TenantPortalPill } from "@/components/ui/tenant-portal-pill";
+import { resolveExternalCustomDomain } from "@/lib/hostname-resolver";
 
 export interface TenantDetailBranch {
   id: string;
@@ -858,7 +859,7 @@ export function TenantMasterConsole({
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-3">
                   <TenantPortalPill
-                    slug={tenant.subdomain || tenant.slug}
+                    slug={tenant.slug || tenant.subdomain}
                     customDomain={tenant.customDomain}
                   />
                   <span className="inline-flex items-center rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-xs font-semibold text-slate-600">
@@ -1586,6 +1587,16 @@ export function TenantMasterConsole({
                     placeholder="portal.pharmacy.in"
                     className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-xs text-slate-900 focus:border-[var(--brand-primary)] focus:outline-none"
                   />
+                  {brandCustomDomain.trim() &&
+                    !resolveExternalCustomDomain(
+                      brandCustomDomain,
+                      tenant.slug
+                    ) && (
+                      <p className="mt-1 text-[11px] font-medium text-amber-700">
+                        Internal platform domain ignored — clear this field to
+                        use path-based /{tenant.slug}/login.
+                      </p>
+                    )}
                 </div>
               </div>
 

@@ -24,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
+import { useThemeBranding } from "@/components/providers/theme-provider";
 import {
   getBaseHost,
   getTenantPortalUrl,
@@ -81,6 +82,7 @@ interface TenantsDirectoryProps {
 interface CreatedTenantSummary {
   id: string;
   name: string;
+  slug: string;
   subdomain: string;
   customDomain: string | null;
   branchCode: string;
@@ -160,10 +162,11 @@ export function TenantsDirectory({
   const [showAdminPassword, setShowAdminPassword] = useState(false);
 
   // Step 1: Pharmacy & Plan
+  const { host: requestHost } = useThemeBranding();
   const activeBaseHost = useSyncExternalStore(
     subscribeNoop,
-    () => getBaseHost(),
-    () => getBaseHost()
+    () => getBaseHost(requestHost),
+    () => getBaseHost(requestHost)
   );
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
@@ -383,6 +386,7 @@ export function TenantsDirectory({
         tenant?: {
           id: string;
           name: string;
+          slug?: string;
           subdomain: string;
           customDomain: string | null;
         };
@@ -430,6 +434,10 @@ export function TenantsDirectory({
       setCreatedSummary({
         id: res.data.tenant.id,
         name: res.data.tenant.name,
+        slug:
+          res.data.tenant.slug ||
+          res.data.tenant.subdomain ||
+          (slug.trim() || slugifyName(name)).toLowerCase(),
         subdomain: res.data.tenant.subdomain,
         customDomain: res.data.tenant.customDomain,
         branchCode: res.data.branch?.code ?? branchCode.trim().toUpperCase(),
@@ -674,7 +682,7 @@ export function TenantsDirectory({
                     </div>
                     <div className="pt-1">
                       <TenantPortalPill
-                        slug={tenant.subdomain || tenant.slug}
+                        slug={tenant.slug || tenant.subdomain}
                         customDomain={tenant.customDomain}
                       />
                     </div>
@@ -740,7 +748,7 @@ export function TenantsDirectory({
                           </Link>
                         </div>
                         <TenantPortalPill
-                          slug={tenant.subdomain || tenant.slug}
+                          slug={tenant.slug || tenant.subdomain}
                           customDomain={tenant.customDomain}
                         />
                       </td>
@@ -874,7 +882,7 @@ export function TenantsDirectory({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-slate-500">Tenant Login URL</span>
                     <TenantPortalPill
-                      slug={createdSummary.subdomain}
+                      slug={createdSummary.slug || createdSummary.subdomain}
                       customDomain={createdSummary.customDomain}
                     />
                   </div>
@@ -1008,7 +1016,9 @@ export function TenantsDirectory({
                             Login URL:{" "}
                             {getTenantPortalUrl(
                               subdomain || slug || "healthfirst",
-                              customDomain || null
+                              customDomain || null,
+                              true,
+                              requestHost
                             )}
                           </p>
                         </div>

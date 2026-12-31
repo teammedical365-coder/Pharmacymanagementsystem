@@ -1,5 +1,3 @@
-"use client";
-
 export const RESERVED_PATH_SEGMENTS = new Set([
   "www",
   "admin",
@@ -60,7 +58,7 @@ export const PLATFORM_SHARED_HOSTS = new Set([
   "pharmacymanagementsystem-murex.vercel.app",
 ]);
 
-export function getBaseHost(): string {
+export function getBaseHost(hostHint?: string | null): string {
   const envRoot = normalizeRootDomain(process.env.NEXT_PUBLIC_ROOT_DOMAIN);
 
   if (typeof window !== "undefined") {
@@ -86,7 +84,64 @@ export function getBaseHost(): string {
     return browserHost;
   }
 
-  return envRoot || "localhost:3000";
+  const normalizedHint = normalizeRootDomain(hostHint);
+  if (normalizedHint) {
+    const hintHostname = getHostnameWithoutPort(normalizedHint);
+    if (
+      isLoopbackHost(hintHostname) ||
+      hintHostname.endsWith(".vercel.app") ||
+      PLATFORM_SHARED_HOSTS.has(hintHostname)
+    ) {
+      return normalizedHint;
+    }
+  }
+
+  return envRoot || normalizedHint || "localhost:3000";
+}
+
+export function resolveExternalCustomDomain(
+  customDomain: string | null | undefined,
+  slug?: string,
+  activeBaseHost?: string
+): string | null {
+  const cleanFull = String(customDomain ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/+$/, "");
+  if (!cleanFull) return null;
+
+  const hostOnly = getHostnameWithoutPort(cleanFull);
+  if (!hostOnly || !hostOnly.includes(".") || /\s/.test(hostOnly)) {
+    return null;
+  }
+
+  const cleanSlug = String(slug ?? "").trim().toLowerCase();
+  const baseHostname = activeBaseHost
+    ? getHostnameWithoutPort(activeBaseHost)
+    : "";
+
+  if (
+    hostOnly === "localhost" ||
+    hostOnly.endsWith(".localhost") ||
+    hostOnly.endsWith(".vercel.app") ||
+    hostOnly.endsWith(".pms.medical365.in") ||
+    PLATFORM_SHARED_HOSTS.has(hostOnly)
+  ) {
+    return null;
+  }
+
+  if (
+    baseHostname &&
+    (hostOnly === baseHostname ||
+      hostOnly === `www.${baseHostname}` ||
+      hostOnly.endsWith(`.${baseHostname}`) ||
+      (cleanSlug && hostOnly === `${cleanSlug}.${baseHostname}`))
+  ) {
+    return null;
+  }
+
+  return cleanFull;
 }
 
 export function isSubdomainOrCustomDomainBrowser(): boolean {
@@ -99,7 +154,8 @@ export function isSubdomainOrCustomDomainBrowser(): boolean {
     currentHostname === `www.${baseHostname}` ||
     currentHostname === "localhost" ||
     currentHostname === "127.0.0.1" ||
-    currentHostname.endsWith(".vercel.app")
+    currentHostname.endsWith(".vercel.app") ||
+    PLATFORM_SHARED_HOSTS.has(currentHostname)
   ) {
     return false;
   }
@@ -109,25 +165,26 @@ export function isSubdomainOrCustomDomainBrowser(): boolean {
 export function getTenantPortalUrl(
   slug: string,
   customDomain?: string | null,
-  includeLoginPath = true
+  includeLoginPath = true,
+  hostHint?: string | null
 ): string {
   const cleanSlug = encodeURIComponent(
     String(slug || "").trim().toLowerCase()
   );
   const loginSuffix = includeLoginPath ? "/login" : "";
+  const base = getBaseHost(hostHint);
 
-  if (customDomain && customDomain.trim()) {
-    const cleanCustom = customDomain
-      .trim()
-      .toLowerCase()
-      .replace(/^https?:\/\//i, "")
-      .replace(/\/+$/, "");
+  const externalCustom = resolveExternalCustomDomain(
+    customDomain,
+    slug,
+    base
+  );
+  if (externalCustom) {
     const proto =
       typeof window !== "undefined" ? window.location.protocol : "https:";
-    return `${proto}//${cleanCustom}${loginSuffix}`;
+    return `${proto}//${externalCustom}${loginSuffix}`;
   }
 
-  const base = getBaseHost();
   const isLocal = isLoopbackHost(base);
   const proto =
     typeof window !== "undefined"

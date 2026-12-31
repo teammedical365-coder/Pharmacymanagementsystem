@@ -138,6 +138,102 @@ function getConfiguredRootDomains(): string[] {
   return rawList;
 }
 
+export function sanitizeExternalCustomDomain(
+  rawDomain: string | null | undefined,
+  slug?: string | null
+): string | null {
+  const cleanedFull = String(rawDomain ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/+$/, "");
+  if (!cleanedFull) return null;
+
+  const hostOnly = cleanedFull.startsWith("[")
+    ? cleanedFull.replace(/:\d+$/, "")
+    : cleanedFull.split(":")[0] || "";
+  if (!hostOnly || !hostOnly.includes(".") || /\s/.test(hostOnly)) {
+    return null;
+  }
+
+  const cleanSlug = sanitizeTenantSlug(slug);
+  const rootDomains = getConfiguredRootDomains();
+
+  if (
+    hostOnly === "localhost" ||
+    hostOnly.endsWith(".localhost") ||
+    hostOnly.endsWith(".vercel.app") ||
+    hostOnly.endsWith(".pms.medical365.in") ||
+    PLATFORM_SHARED_ROOT_HOSTS.has(hostOnly) ||
+    rootDomains.includes(hostOnly) ||
+    rootDomains.some((d) => hostOnly === `www.${d}`) ||
+    rootDomains.some((d) => hostOnly.endsWith(`.${d}`)) ||
+    (cleanSlug &&
+      rootDomains.some((d) => hostOnly === `${cleanSlug}.${d}`))
+  ) {
+    return null;
+  }
+
+  return cleanedFull;
+}
+
+export function buildTenantPortalUrl(params: {
+  slug: string;
+  customDomain?: string | null;
+  requestHost?: string | null;
+  includeLoginPath?: boolean;
+}): string {
+  const cleanSlug = encodeURIComponent(sanitizeTenantSlug(params.slug));
+  const loginSuffix = params.includeLoginPath !== false ? "/login" : "";
+
+  const externalCustom = sanitizeExternalCustomDomain(
+    params.customDomain,
+    params.slug
+  );
+  if (externalCustom) {
+    return `https://${externalCustom}${loginSuffix}`;
+  }
+
+  const rawReqHost = String(params.requestHost ?? "")
+    .split(",")[0]
+    ?.trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/.*$/, "");
+  const reqHostname = rawReqHost.startsWith("[")
+    ? rawReqHost.replace(/:\d+$/, "")
+    : rawReqHost.split(":")[0] || "";
+
+  const fallbackRoot = String(
+    process.env.NEXT_PUBLIC_ROOT_DOMAIN ?? "localhost:3000"
+  )
+    .split(",")[0]
+    ?.trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/.*$/, "") || "localhost:3000";
+
+  const activeHost =
+    reqHostname &&
+    (reqHostname === "localhost" ||
+      reqHostname === "127.0.0.1" ||
+      reqHostname.endsWith(".vercel.app") ||
+      PLATFORM_SHARED_ROOT_HOSTS.has(reqHostname) ||
+      getConfiguredRootDomains().includes(reqHostname))
+      ? rawReqHost
+      : fallbackRoot;
+
+  const isLocal =
+    activeHost === "localhost" ||
+    activeHost.startsWith("localhost:") ||
+    activeHost.startsWith("127.0.0.1");
+  const proto = isLocal ? "http:" : "https:";
+
+  return cleanSlug
+    ? `${proto}//${activeHost}/${cleanSlug}${loginSuffix}`
+    : `${proto}//${activeHost}${loginSuffix}`;
+}
+
 export function parseTenantHost(rawHost: string | null | undefined): HostResolution {
   const firstHost = (rawHost ?? "").split(",")[0]?.trim().toLowerCase() ?? "";
   const hostname = firstHost.startsWith("[")

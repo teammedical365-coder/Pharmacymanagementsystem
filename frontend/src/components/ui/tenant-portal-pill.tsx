@@ -2,6 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { Check, Copy, ExternalLink, Globe } from "lucide-react";
+import { useThemeBranding } from "@/components/providers/theme-provider";
 import { getTenantPortalUrl } from "@/lib/hostname-resolver";
 
 interface TenantPortalPillProps {
@@ -18,10 +19,12 @@ export function TenantPortalPill({
   includeLoginPath = true,
 }: TenantPortalPillProps) {
   const [copied, setCopied] = useState(false);
+  const { host: requestHost } = useThemeBranding();
+
   const url = useSyncExternalStore(
     subscribeNoop,
-    () => getTenantPortalUrl(slug, customDomain, includeLoginPath),
-    () => getTenantPortalUrl(slug, customDomain, includeLoginPath)
+    () => getTenantPortalUrl(slug, customDomain, includeLoginPath, requestHost),
+    () => getTenantPortalUrl(slug, customDomain, includeLoginPath, requestHost)
   );
 
   async function handleCopy() {
@@ -44,7 +47,7 @@ export function TenantPortalPill({
         title={`Open ${url}`}
       >
         <Globe className="h-3 w-3 shrink-0 text-blue-600" />
-        <span className="truncate max-w-[230px] font-mono text-[11.5px]">
+        <span className="truncate max-w-[260px] font-mono text-[11.5px]">
           {url}
         </span>
         <ExternalLink className="h-3 w-3 shrink-0" />
