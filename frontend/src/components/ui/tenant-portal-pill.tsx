@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Check, Copy, ExternalLink, Globe } from "lucide-react";
 import { getTenantPortalUrl } from "@/lib/hostname-resolver";
 
@@ -10,13 +10,19 @@ interface TenantPortalPillProps {
   includeLoginPath?: boolean;
 }
 
+const subscribeNoop = () => () => {};
+
 export function TenantPortalPill({
   slug,
   customDomain,
   includeLoginPath = true,
 }: TenantPortalPillProps) {
   const [copied, setCopied] = useState(false);
-  const url = getTenantPortalUrl(slug, customDomain, includeLoginPath);
+  const url = useSyncExternalStore(
+    subscribeNoop,
+    () => getTenantPortalUrl(slug, customDomain, includeLoginPath),
+    () => getTenantPortalUrl(slug, customDomain, includeLoginPath)
+  );
 
   async function handleCopy() {
     try {

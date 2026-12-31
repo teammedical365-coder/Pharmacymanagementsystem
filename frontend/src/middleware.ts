@@ -34,6 +34,15 @@ export async function middleware(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-tenant-host", normalizedHost);
 
+  const rawTenantQuery = request.nextUrl.searchParams.get("tenant") ?? "";
+  const cleanTenantQuery = rawTenantQuery
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, "");
+  if (cleanTenantQuery) {
+    requestHeaders.set("x-tenant-slug", cleanTenantQuery);
+  }
+
   const forwardWithHost = () =>
     NextResponse.next({
       request: {

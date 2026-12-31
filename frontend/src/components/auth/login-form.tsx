@@ -25,6 +25,7 @@ import { apiFetch } from "@/lib/api-client";
 
 interface LoginFormProps {
   nextPath?: string;
+  tenantSlug?: string;
   activeSession?: {
     name: string;
     email: string;
@@ -33,8 +34,16 @@ interface LoginFormProps {
   } | null;
 }
 
-export function LoginForm({ nextPath, activeSession }: LoginFormProps) {
+export function LoginForm({
+  nextPath,
+  tenantSlug,
+  activeSession,
+}: LoginFormProps) {
   const branding = useThemeBranding();
+  const normalizedTenantSlug = (tenantSlug ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, "");
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -64,7 +73,14 @@ export function LoginForm({ nextPath, activeSession }: LoginFormProps) {
         redirectTo?: string;
       }>("/api/v1/auth/login", {
         method: "POST",
-        body: JSON.stringify({ email, password }),
+        headers: normalizedTenantSlug
+          ? { "x-tenant-slug": normalizedTenantSlug }
+          : undefined,
+        body: JSON.stringify({
+          email,
+          password,
+          ...(normalizedTenantSlug ? { tenantSlug: normalizedTenantSlug } : {}),
+        }),
       });
 
       const data = result.data;
@@ -138,7 +154,9 @@ export function LoginForm({ nextPath, activeSession }: LoginFormProps) {
                     <span>
                       {branding.tenantName
                         ? `${branding.tenantName} · ${branding.subdomain || branding.host}`
-                        : branding.subdomain || branding.host}
+                        : normalizedTenantSlug
+                          ? `Portal · ${normalizedTenantSlug}`
+                          : branding.subdomain || branding.host}
                     </span>
                   </div>
                 </div>
@@ -286,6 +304,13 @@ export function LoginForm({ nextPath, activeSession }: LoginFormProps) {
             )}
 
             <form onSubmit={handleSubmit} className="space-y-4">
+              {normalizedTenantSlug && (
+                <input
+                  type="hidden"
+                  name="tenantSlug"
+                  value={normalizedTenantSlug}
+                />
+              )}
               <div>
                 <label
                   htmlFor="email"

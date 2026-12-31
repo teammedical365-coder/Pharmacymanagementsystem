@@ -70,16 +70,38 @@ type HostResolution =
   | { kind: "subdomain"; subdomain: string; hostname: string }
   | { kind: "customDomain"; customDomain: string; hostname: string };
 
+export function normalizeRootDomainHost(
+  raw: string | null | undefined
+): string {
+  const cleaned = String(raw ?? "localhost:3000")
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/.*$/, "");
+  if (!cleaned) return "localhost";
+  return cleaned.startsWith("[")
+    ? cleaned.replace(/:\d+$/, "")
+    : cleaned.split(":")[0] || "localhost";
+}
+
+export function sanitizeTenantSlug(
+  raw: string | null | undefined
+): string {
+  return String(raw ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, "");
+}
+
 export function parseTenantHost(rawHost: string | null | undefined): HostResolution {
   const firstHost = (rawHost ?? "").split(",")[0]?.trim().toLowerCase() ?? "";
   const hostname = firstHost.startsWith("[")
     ? firstHost.replace(/:\d+$/, "")
     : firstHost.split(":")[0] ?? "";
 
-  const rootDomainEnv = (process.env.NEXT_PUBLIC_ROOT_DOMAIN ?? "localhost:3000")
-    .split(":")[0]
-    ?.trim()
-    .toLowerCase();
+  const rootDomainEnv = normalizeRootDomainHost(
+    process.env.NEXT_PUBLIC_ROOT_DOMAIN
+  );
 
   if (
     !hostname ||
@@ -87,7 +109,8 @@ export function parseTenantHost(rawHost: string | null | undefined): HostResolut
     hostname === "127.0.0.1" ||
     hostname === "[::1]" ||
     hostname === rootDomainEnv ||
-    hostname === `www.${rootDomainEnv}`
+    hostname === `www.${rootDomainEnv}` ||
+    hostname.endsWith(".vercel.app")
   ) {
     return { kind: "root", hostname };
   }
@@ -129,41 +152,23 @@ export function serializeTenantBranding(
   };
 }
 
-export async function resolveTenantFromHost(
-  rawHost: string | null | undefined
-): Promise<TenantContextResult> {
-  const parsed = parseTenantHost(rawHost);
+function buildTenantContextFromDoc(
+  doc: {
+    _id: { toString(): string };
+    name: string;
+    slug: string;
+    subdomain: string;
+    customDomain?: string;
+    status: TenantStatus;
+    lockReason?: string | null;
+    plan: TenantPlan;
+    maxSubBranches: number;
+    modules?: Partial<TenantModules>;
+    branding?: Partial<ResolvedBranding> | null;
+  },
+  hostname: string
+): TenantContextResult {
   const defaults = getDefaultBranding();
-
-  if (parsed.kind === "root") {
-    return {
-      tenant: null,
-      branding: defaults,
-      isRootDomain: true,
-      whiteLabelActive: false,
-      tenantNotFound: false,
-      host: parsed.hostname || "localhost",
-    };
-  }
-
-  await connectDB();
-
-  const doc =
-    parsed.kind === "subdomain"
-      ? await Tenant.findOne({ subdomain: parsed.subdomain }).lean()
-      : await Tenant.findOne({ customDomain: parsed.customDomain }).lean();
-
-  if (!doc) {
-    return {
-      tenant: null,
-      branding: defaults,
-      isRootDomain: false,
-      whiteLabelActive: false,
-      tenantNotFound: true,
-      host: parsed.hostname,
-    };
-  }
-
   const whiteLabelActive = Boolean(doc.modules?.white_label);
   const tenantBranding = serializeTenantBranding(doc.branding);
   const effectiveBranding: ResolvedBranding = whiteLabelActive
@@ -202,6 +207,90 @@ export async function resolveTenantFromHost(
     isRootDomain: false,
     whiteLabelActive,
     tenantNotFound: false,
-    host: parsed.hostname,
+    host: hostname || "localhost",
   };
+}
+
+export async function resolveTenantBySlug(
+  rawSlug: string | null | undefined,
+  rawHost?: string | null
+): Promise<TenantContextResult | null> {
+  const slug = sanitizeTenantSlug(rawSlug);
+  if (!slug) return null;
+
+  const parsed = parseTenantHost(rawHost);
+  const defaults = getDefaultBranding();
+  await connectDB();
+
+  const doc = await Tenant.findOne({
+    $or: [{ slug }, { subdomain: slug }],
+  }).lean();
+
+  if (!doc) {
+    return {
+      tenant: null,
+      branding: defaults,
+      isRootDomain: false,
+      whiteLabelActive: false,
+      tenantNotFound: true,
+      host: parsed.hostname || "localhost",
+    };
+  }
+
+  return buildTenantContextFromDoc(doc, parsed.hostname || "localhost");
+}
+
+export async function resolveTenantFromHost(
+  rawHost: string | null | undefined
+): Promise<TenantContextResult> {
+  const parsed = parseTenantHost(rawHost);
+  const defaults = getDefaultBranding();
+
+  if (parsed.kind === "root") {
+    return {
+      tenant: null,
+      branding: defaults,
+      isRootDomain: true,
+      whiteLabelActive: false,
+      tenantNotFound: false,
+      host: parsed.hostname || "localhost",
+    };
+  }
+
+  await connectDB();
+
+  const doc =
+    parsed.kind === "subdomain"
+      ? await Tenant.findOne({ subdomain: parsed.subdomain }).lean()
+      : await Tenant.findOne({ customDomain: parsed.customDomain }).lean();
+
+  if (!doc) {
+    return {
+      tenant: null,
+      branding: defaults,
+      isRootDomain: false,
+      whiteLabelActive: false,
+      tenantNotFound: true,
+      host: parsed.hostname,
+    };
+  }
+
+  return buildTenantContextFromDoc(doc, parsed.hostname);
+}
+
+export async function resolveTenantContext(params: {
+  rawHost?: string | null;
+  rawSlug?: string | null;
+}): Promise<TenantContextResult> {
+  const hostContext = await resolveTenantFromHost(params.rawHost);
+  const slug = sanitizeTenantSlug(params.rawSlug);
+
+  if (hostContext.isRootDomain && slug) {
+    const slugContext = await resolveTenantBySlug(slug, params.rawHost);
+    if (slugContext) {
+      return slugContext;
+    }
+  }
+
+  return hostContext;
 }

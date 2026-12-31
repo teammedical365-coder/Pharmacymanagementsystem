@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import {
   getDefaultBranding,
   parseTenantHost,
-  resolveTenantFromHost,
+  resolveTenantContext,
 } from "../utils/tenant-resolver.js";
 
 export async function getPublicTenantContext(req: Request, res: Response) {
@@ -14,8 +14,16 @@ export async function getPublicTenantContext(req: Request, res: Response) {
       : undefined;
   const rawHost = queryHost ?? headerTenantHost ?? req.headers.host ?? "";
 
+  const queryTenant =
+    typeof req.query.tenant === "string" ? req.query.tenant : undefined;
+  const headerTenantSlug =
+    typeof req.headers["x-tenant-slug"] === "string"
+      ? req.headers["x-tenant-slug"]
+      : undefined;
+  const rawSlug = queryTenant ?? headerTenantSlug ?? "";
+
   try {
-    const context = await resolveTenantFromHost(rawHost);
+    const context = await resolveTenantContext({ rawHost, rawSlug });
 
     res.json({
       ok: true,

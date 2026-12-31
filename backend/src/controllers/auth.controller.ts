@@ -12,7 +12,7 @@ import {
 } from "../utils/jwt.js";
 import {
   getDefaultBranding,
-  resolveTenantFromHost,
+  resolveTenantContext,
   serializeTenantBranding,
 } from "../utils/tenant-resolver.js";
 import { resolveRequestSession } from "../middleware/auth.middleware.js";
@@ -24,6 +24,7 @@ import { AuditLog } from "../models/AuditLog.js";
 const loginSchema = z.object({
   email: z.string().trim().email("Please enter a valid email address."),
   password: z.string().min(1, "Password is required."),
+  tenantSlug: z.string().trim().max(100).optional(),
 });
 
 function getClientIp(req: Request): string {
@@ -86,8 +87,25 @@ export async function login(req: Request, res: Response) {
       : undefined) ??
     req.headers.host ??
     "";
+  const headerTenantSlug =
+    typeof req.headers["x-tenant-slug"] === "string"
+      ? req.headers["x-tenant-slug"]
+      : undefined;
+  const rawTenantSlug = parsed.data.tenantSlug || headerTenantSlug || "";
 
-  const hostContext = await resolveTenantFromHost(tenantHost);
+  const hostContext = await resolveTenantContext({
+    rawHost: tenantHost,
+    rawSlug: rawTenantSlug,
+  });
+
+  if (hostContext.tenantNotFound && user.role !== "SUPER_ADMIN") {
+    res.status(403).json({
+      ok: false,
+      error:
+        "Pharmacy portal was not found or this account is not authorized for it.",
+    });
+    return;
+  }
 
   if (
     hostContext.tenant &&
@@ -230,6 +248,7 @@ export async function login(req: Request, res: Response) {
       email: user.email,
       role: user.role,
       host: tenantHost || "direct",
+      ...(hostContext.tenant ? { tenantSlug: hostContext.tenant.slug } : {}),
     },
     ip: getClientIp(req),
   });

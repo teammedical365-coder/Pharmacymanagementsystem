@@ -73,13 +73,21 @@ function normalizeFooter(rawFooter: string | undefined): string {
 }
 
 export const resolveTenantFromHost = cache(async (
-  rawHost: string | null | undefined
+  rawHost: string | null | undefined,
+  rawTenantSlug?: string | null | undefined
 ): Promise<TenantContextResult> => {
   const host = (rawHost ?? "").split(",")[0]?.trim().toLowerCase() || "localhost";
+  const tenantSlug = (rawTenantSlug ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, "");
   const fallbackBranding = getDefaultBranding();
 
   try {
     const query = encodeURIComponent(host);
+    const tenantQuery = tenantSlug
+      ? `&tenant=${encodeURIComponent(tenantSlug)}`
+      : "";
     const result = await apiFetch<
       TenantContextResult & {
         ok?: boolean;
@@ -90,10 +98,11 @@ export const resolveTenantFromHost = cache(async (
         supportPhone?: string;
         whiteLabelEnabled?: boolean;
       }
-    >(`/api/v1/public/tenant-context?host=${query}`, {
+    >(`/api/v1/public/tenant-context?host=${query}${tenantQuery}`, {
       method: "GET",
       headers: {
         "x-tenant-host": host,
+        ...(tenantSlug ? { "x-tenant-slug": tenantSlug } : {}),
       },
     });
 
@@ -171,6 +180,7 @@ export const getRequestTenantContext = cache(
   async (): Promise<TenantContextResult> => {
     const headersList = await headers();
     const host = headersList.get("x-tenant-host") ?? headersList.get("host") ?? "";
-    return resolveTenantFromHost(host);
+    const tenantSlug = headersList.get("x-tenant-slug") ?? "";
+    return resolveTenantFromHost(host, tenantSlug);
   }
 );

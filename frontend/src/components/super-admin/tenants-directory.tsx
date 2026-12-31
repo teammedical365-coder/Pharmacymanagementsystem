@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, useSyncExternalStore, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -24,10 +24,17 @@ import {
   X,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
+import {
+  getBaseHost,
+  getTenantPortalUrl,
+  isVercelRootDomain,
+} from "@/lib/hostname-resolver";
 import { cn } from "@/lib/utils";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { TenantPortalPill } from "@/components/ui/tenant-portal-pill";
 import type { TenantModuleKey, TenantModules } from "@/lib/auth";
+
+const subscribeNoop = () => () => {};
 
 export interface TenantListItem {
   id: string;
@@ -154,6 +161,12 @@ export function TenantsDirectory({
   const [showAdminPassword, setShowAdminPassword] = useState(false);
 
   // Step 1: Pharmacy & Plan
+  const activeBaseHost = useSyncExternalStore(
+    subscribeNoop,
+    () => getBaseHost(),
+    () => getBaseHost()
+  );
+  const isVercelDeployment = isVercelRootDomain(activeBaseHost);
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
@@ -974,7 +987,9 @@ export function TenantsDirectory({
                       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
                           <label className="block text-xs font-medium text-slate-700">
-                            Portal Subdomain *
+                            {isVercelDeployment
+                              ? "Portal Identifier / Subdomain *"
+                              : "Portal Subdomain *"}
                           </label>
                           <div className="mt-1.5 flex items-center rounded-lg border border-slate-200 focus-within:border-[var(--brand-primary)]">
                             <input
@@ -987,12 +1002,25 @@ export function TenantsDirectory({
                                 );
                               }}
                               placeholder="healthfirst"
-                              className="w-full rounded-l-lg px-3 py-2 font-mono text-xs text-slate-900 focus:outline-none"
+                              className={`w-full px-3 py-2 font-mono text-xs text-slate-900 focus:outline-none ${
+                                isVercelDeployment
+                                  ? "rounded-lg"
+                                  : "rounded-l-lg"
+                              }`}
                             />
-                            <span className="border-l border-slate-200 bg-slate-50 px-2.5 py-2 font-mono text-[11px] text-slate-500">
-                              .{process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost:3000"}
-                            </span>
+                            {!isVercelDeployment && (
+                              <span className="border-l border-slate-200 bg-slate-50 px-2.5 py-2 font-mono text-[11px] text-slate-500">
+                                .{activeBaseHost}
+                              </span>
+                            )}
                           </div>
+                          <p className="mt-1 truncate font-mono text-[10.5px] text-slate-500">
+                            Login URL:{" "}
+                            {getTenantPortalUrl(
+                              subdomain || slug || "healthfirst",
+                              customDomain || null
+                            )}
+                          </p>
                         </div>
 
                         <div>
