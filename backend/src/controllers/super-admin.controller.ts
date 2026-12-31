@@ -8,7 +8,10 @@ import {
   buildSessionCookieOptions,
   signSessionToken,
 } from "../utils/jwt.js";
-import { serializeTenantBranding } from "../utils/tenant-resolver.js";
+import {
+  RESERVED_TENANT_SLUGS,
+  serializeTenantBranding,
+} from "../utils/tenant-resolver.js";
 import { HttpError } from "../middleware/error.middleware.js";
 import {
   Tenant,
@@ -452,6 +455,15 @@ export async function createTenant(req: Request, res: Response) {
     throw new HttpError(
       400,
       "Slug must contain lowercase alphanumeric words separated by hyphens."
+    );
+  }
+  if (
+    RESERVED_TENANT_SLUGS.has(normalizedSlug) ||
+    RESERVED_TENANT_SLUGS.has(parsed.subdomain)
+  ) {
+    throw new HttpError(
+      400,
+      "That slug or subdomain is a reserved system route. Please choose a different pharmacy identifier."
     );
   }
 

@@ -84,6 +84,29 @@ export function normalizeRootDomainHost(
     : cleaned.split(":")[0] || "localhost";
 }
 
+export const RESERVED_TENANT_SLUGS = new Set([
+  "www",
+  "admin",
+  "hms",
+  "lms",
+  "pms",
+  "api",
+  "login",
+  "logout",
+  "super-admin",
+  "hq",
+  "branch",
+  "locked",
+  "app",
+  "assets",
+  "images",
+  "public",
+  "_next",
+  "favicon.ico",
+  "robots.txt",
+  "sitemap.xml",
+]);
+
 export function sanitizeTenantSlug(
   raw: string | null | undefined
 ): string {
@@ -93,32 +116,55 @@ export function sanitizeTenantSlug(
     .replace(/[^a-z0-9-]/g, "");
 }
 
+const PLATFORM_SHARED_ROOT_HOSTS = new Set([
+  "pms.medical365.in",
+  "www.pms.medical365.in",
+  "pharmacymanagementsystem-murex.vercel.app",
+]);
+
+function getConfiguredRootDomains(): string[] {
+  const rawList = String(
+    process.env.ROOT_DOMAINS ??
+      process.env.NEXT_PUBLIC_ROOT_DOMAIN ??
+      "localhost:3000"
+  )
+    .split(",")
+    .map((entry) => normalizeRootDomainHost(entry))
+    .filter(Boolean);
+
+  if (!rawList.includes("pms.medical365.in")) {
+    rawList.push("pms.medical365.in");
+  }
+  return rawList;
+}
+
 export function parseTenantHost(rawHost: string | null | undefined): HostResolution {
   const firstHost = (rawHost ?? "").split(",")[0]?.trim().toLowerCase() ?? "";
   const hostname = firstHost.startsWith("[")
     ? firstHost.replace(/:\d+$/, "")
     : firstHost.split(":")[0] ?? "";
 
-  const rootDomainEnv = normalizeRootDomainHost(
-    process.env.NEXT_PUBLIC_ROOT_DOMAIN
-  );
+  const rootDomains = getConfiguredRootDomains();
 
   if (
     !hostname ||
     hostname === "localhost" ||
     hostname === "127.0.0.1" ||
     hostname === "[::1]" ||
-    hostname === rootDomainEnv ||
-    hostname === `www.${rootDomainEnv}` ||
-    hostname.endsWith(".vercel.app")
+    hostname.endsWith(".vercel.app") ||
+    PLATFORM_SHARED_ROOT_HOSTS.has(hostname) ||
+    rootDomains.includes(hostname) ||
+    rootDomains.some((d) => hostname === `www.${d}`)
   ) {
     return { kind: "root", hostname };
   }
 
-  if (rootDomainEnv && hostname.endsWith(`.${rootDomainEnv}`)) {
-    const sub = hostname.slice(0, -(rootDomainEnv.length + 1));
-    if (sub && sub !== "www" && !sub.includes(".")) {
-      return { kind: "subdomain", subdomain: sub, hostname };
+  for (const rootDomainEnv of rootDomains) {
+    if (rootDomainEnv && hostname.endsWith(`.${rootDomainEnv}`)) {
+      const sub = hostname.slice(0, -(rootDomainEnv.length + 1));
+      if (sub && sub !== "www" && !sub.includes(".")) {
+        return { kind: "subdomain", subdomain: sub, hostname };
+      }
     }
   }
 

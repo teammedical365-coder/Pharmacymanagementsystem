@@ -1,12 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import {
   AlertCircle,
   CheckCircle2,
   FileText,
   IndianRupee,
   Loader2,
+  Minus,
   Plus,
   Printer,
   Receipt,
@@ -53,7 +60,9 @@ interface DashboardSummaryResponse {
 interface CartRow {
   inventoryId: string;
   name: string;
+  salt: string;
   batchNumber: string;
+  expiryDate: string | null;
   unitsPerStrip: number;
   unit: string;
   availableUnits: number;
@@ -61,7 +70,20 @@ interface CartRow {
   cgstPercent: number;
   sgstPercent: number;
   billingUnit: "PACK" | "LOOSE";
-  qty: number;
+  qtyInput: string;
+}
+
+function parseDraftQty(raw: string): number {
+  const trimmed = raw.trim();
+  if (!trimmed || !/^\d+$/.test(trimmed)) return 0;
+  return Number.parseInt(trimmed, 10) || 0;
+}
+
+function parseDraftDiscount(raw: string): number {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === ".") return 0;
+  const num = Number(trimmed);
+  return Number.isFinite(num) ? num : 0;
 }
 
 export function PharmacyDashboardBilling() {
@@ -82,6 +104,11 @@ export function PharmacyDashboardBilling() {
   // Walk-In Prescription Billing Modal
   const [billingModalOpen, setBillingModalOpen] = useState(false);
   const [medSearch, setMedSearch] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchWrapperRef = useRef<HTMLDivElement>(null);
+  const qtyInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const [modalErrorMsg, setModalErrorMsg] = useState<string | null>(null);
+  const [submitAttempted, setSubmitAttempted] = useState(false);
   const [patientName, setPatientName] = useState("Walk-in Customer");
   const [patientPhone, setPatientPhone] = useState("");
   const [doctorName, setDoctorName] = useState("");
@@ -89,7 +116,7 @@ export function PharmacyDashboardBilling() {
   const [paymentMode, setPaymentMode] = useState<
     "CASH" | "UPI" | "CARD" | "ONLINE"
   >("CASH");
-  const [discountPercent, setDiscountPercent] = useState("0");
+  const [discountInput, setDiscountInput] = useState("");
   const [cart, setCart] = useState<CartRow[]>([]);
   const [submittingBill, setSubmittingBill] = useState(false);
 
@@ -162,6 +189,32 @@ export function PharmacyDashboardBilling() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!searchOpen) return;
+
+    function handleMouseDown(event: MouseEvent) {
+      if (
+        searchWrapperRef.current &&
+        !searchWrapperRef.current.contains(event.target as Node)
+      ) {
+        setSearchOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setSearchOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handleMouseDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleMouseDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [searchOpen]);
+
   const sellableInventory = useMemo(() => {
     const now = new Date();
     const q = medSearch.trim().toLowerCase();
@@ -183,11 +236,24 @@ export function PharmacyDashboardBilling() {
     setDoctorName("");
     setPrescriptionRef("");
     setPaymentMode("CASH");
-    setDiscountPercent("0");
+    setDiscountInput("");
     setCart([]);
     setMedSearch("");
+    setSearchOpen(false);
+    setSubmitAttempted(false);
+    setModalErrorMsg(null);
     setErrorMsg(null);
     setBillingModalOpen(true);
+  }
+
+  function focusRowQtyInput(inventoryId: string) {
+    if (typeof window === "undefined") return;
+    window.requestAnimationFrame(() => {
+      const el = qtyInputRefs.current[inventoryId];
+      if (el) {
+        el.focus();
+      }
+    });
   }
 
   function addToCart(inv: InventoryItem) {
@@ -195,44 +261,100 @@ export function PharmacyDashboardBilling() {
     const defaultBillingUnit: "PACK" | "LOOSE" =
       ups > 1 && inv.stock >= ups ? "PACK" : "LOOSE";
 
-    setCart((prev) => {
-      const existing = prev.find((c) => c.inventoryId === inv.id);
-      if (existing) {
-        const mult = existing.billingUnit === "PACK" ? existing.unitsPerStrip : 1;
-        if ((existing.qty + 1) * mult > inv.stock) return prev;
-        return prev.map((c) =>
-          c.inventoryId === inv.id ? { ...c, qty: c.qty + 1 } : c
-        );
+    setSubmitAttempted(false);
+    const existing = cart.find((c) => c.inventoryId === inv.id);
+
+    if (existing) {
+      const mult =
+        existing.billingUnit === "PACK" && existing.unitsPerStrip > 1
+          ? existing.unitsPerStrip
+          : 1;
+      const maxQty = Math.floor(inv.stock / mult);
+      const currentQty = parseDraftQty(existing.qtyInput);
+
+      if (currentQty > 0) {
+        if (currentQty + 1 > maxQty) {
+          setModalErrorMsg(
+            `Maximum available stock reached for ${inv.name} (${inv.stock} units).`
+          );
+        } else {
+          setModalErrorMsg(null);
+          setCart((prev) =>
+            prev.map((c) =>
+              c.inventoryId === inv.id
+                ? { ...c, qtyInput: String(currentQty + 1) }
+                : c
+            )
+          );
+        }
+      } else {
+        setModalErrorMsg(null);
       }
-      return [
-        ...prev,
-        {
-          inventoryId: inv.id,
-          name: inv.name,
-          batchNumber: inv.batchNumber || "",
-          unitsPerStrip: ups,
-          unit: inv.unit || "Tablets",
-          availableUnits: inv.stock,
-          sellingPrice: Number(inv.sellingPrice) || 0,
-          cgstPercent: Number(inv.cgstPercent) || 0,
-          sgstPercent: Number(inv.sgstPercent) || 0,
-          billingUnit: defaultBillingUnit,
-          qty: 1,
-        },
-      ];
-    });
+
+      setMedSearch("");
+      setSearchOpen(false);
+      focusRowQtyInput(inv.id);
+      return;
+    }
+
+    setModalErrorMsg(null);
+    setCart((prev) => [
+      ...prev,
+      {
+        inventoryId: inv.id,
+        name: inv.name,
+        salt: inv.salt || "",
+        batchNumber: inv.batchNumber || "",
+        expiryDate: inv.expiryDate ?? null,
+        unitsPerStrip: ups,
+        unit: inv.unit || "Tablets",
+        availableUnits: inv.stock,
+        sellingPrice: Number(inv.sellingPrice) || 0,
+        cgstPercent: Number(inv.cgstPercent) || 0,
+        sgstPercent: Number(inv.sgstPercent) || 0,
+        billingUnit: defaultBillingUnit,
+        qtyInput: "",
+      },
+    ]);
+
+    setMedSearch("");
+    setSearchOpen(false);
+    focusRowQtyInput(inv.id);
+  }
+
+  function stepCartQty(rowIdx: number, delta: number, maxQty: number) {
+    setSubmitAttempted(false);
+    setModalErrorMsg(null);
+    setCart((prev) =>
+      prev.map((row, idx) => {
+        if (idx !== rowIdx) return row;
+        const current = parseDraftQty(row.qtyInput);
+        const next =
+          delta > 0
+            ? current === 0
+              ? Math.min(maxQty, 1)
+              : Math.min(maxQty, current + 1)
+            : Math.max(1, current - 1);
+        return {
+          ...row,
+          qtyInput: next > 0 ? String(next) : "",
+        };
+      })
+    );
   }
 
   const billCalculations = useMemo(() => {
     let subtotal = 0;
     for (const c of cart) {
+      const qty = parseDraftQty(c.qtyInput);
       const rate =
         c.billingUnit === "PACK" && c.unitsPerStrip > 1
           ? c.sellingPrice
           : c.sellingPrice / Math.max(1, c.unitsPerStrip);
-      subtotal += rate * c.qty;
+      subtotal += rate * qty;
     }
-    const pct = Math.max(0, Math.min(100, Number(discountPercent) || 0));
+    const rawPct = parseDraftDiscount(discountInput);
+    const pct = Math.max(0, Math.min(100, rawPct));
     const discountAmount = (subtotal * pct) / 100;
     const grandTotal = Math.max(0, subtotal - discountAmount);
     const factor = subtotal > 0 ? grandTotal / subtotal : 1;
@@ -240,11 +362,12 @@ export function PharmacyDashboardBilling() {
     let taxableAmount = 0;
     let totalTax = 0;
     for (const c of cart) {
+      const qty = parseDraftQty(c.qtyInput);
       const rate =
         c.billingUnit === "PACK" && c.unitsPerStrip > 1
           ? c.sellingPrice
           : c.sellingPrice / Math.max(1, c.unitsPerStrip);
-      const lineNet = rate * c.qty * factor;
+      const lineNet = rate * qty * factor;
       const gstPct = (c.cgstPercent || 0) + (c.sgstPercent || 0);
       const lineTaxable = gstPct > 0 ? (lineNet * 100) / (100 + gstPct) : lineNet;
       taxableAmount += lineTaxable;
@@ -259,29 +382,50 @@ export function PharmacyDashboardBilling() {
       sgstAmount: totalTax / 2,
       grandTotal,
     };
-  }, [cart, discountPercent]);
+  }, [cart, discountInput]);
 
   async function handleCheckoutSubmit(e: FormEvent) {
     e.preventDefault();
+    setSubmitAttempted(true);
+
     if (cart.length === 0) {
-      setErrorMsg("Add at least one medicine to generate a walk-in bill.");
+      const msg = "Add at least one medicine to generate a walk-in bill.";
+      setModalErrorMsg(msg);
+      setErrorMsg(msg);
+      return;
+    }
+
+    const discountValue = parseDraftDiscount(discountInput);
+    if (discountValue < 0 || discountValue > 100) {
+      const msg = "Discount percentage must be between 0% and 100%.";
+      setModalErrorMsg(msg);
+      setErrorMsg(msg);
       return;
     }
 
     for (const c of cart) {
-      const requiredUnits =
+      const qty = parseDraftQty(c.qtyInput);
+      const mult =
         c.billingUnit === "PACK" && c.unitsPerStrip > 1
-          ? c.qty * c.unitsPerStrip
-          : c.qty;
-      if (requiredUnits > c.availableUnits) {
-        setErrorMsg(
-          `Requested quantity for ${c.name} exceeds available stock (${c.availableUnits} units).`
-        );
+          ? c.unitsPerStrip
+          : 1;
+      const maxQty = Math.floor(c.availableUnits / mult);
+      if (c.qtyInput.trim() === "" || qty <= 0) {
+        const msg = `Enter a valid quantity for ${c.name}.`;
+        setModalErrorMsg(msg);
+        focusRowQtyInput(c.inventoryId);
+        return;
+      }
+      if (qty > maxQty) {
+        const msg = `Requested quantity for ${c.name} exceeds available stock (max ${maxQty}).`;
+        setModalErrorMsg(msg);
+        focusRowQtyInput(c.inventoryId);
         return;
       }
     }
 
     setSubmittingBill(true);
+    setModalErrorMsg(null);
     setErrorMsg(null);
 
     try {
@@ -297,17 +441,19 @@ export function PharmacyDashboardBilling() {
           doctorName: doctorName.trim(),
           prescriptionRef: prescriptionRef.trim(),
           paymentMode,
-          discountPercent: Number(discountPercent) || 0,
+          discountPercent: discountValue,
           items: cart.map((c) => ({
             inventoryId: c.inventoryId,
-            qty: c.qty,
+            qty: Number(c.qtyInput),
             billingUnit: c.billingUnit,
           })),
         }),
       });
 
       if (!res.ok || !res.data?.ok || !res.data.bill) {
-        setErrorMsg(res.data?.error ?? "Unable to generate walk-in bill.");
+        const errText = res.data?.error ?? "Unable to generate walk-in bill.";
+        setModalErrorMsg(errText);
+        setErrorMsg(errText);
         setSubmittingBill(false);
         return;
       }
@@ -626,8 +772,8 @@ export function PharmacyDashboardBilling() {
       {/* New Walk-In Prescription Bill Modal */}
       {billingModalOpen && (
         <div className="no-print hms-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+          <div className="flex max-h-[90vh] w-full max-w-5xl flex-col rounded-2xl bg-white shadow-2xl">
+            <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-6 py-4">
               <div>
                 <h2 className="text-base font-bold text-slate-900">
                   New Walk-In Prescription Bill
@@ -647,327 +793,485 @@ export function PharmacyDashboardBilling() {
 
             <form
               onSubmit={handleCheckoutSubmit}
-              className="flex flex-1 flex-col overflow-y-auto p-6 space-y-5 text-xs"
+              className="flex min-h-0 flex-1 flex-col overflow-visible text-xs"
             >
-              {/* Patient & Prescription Details */}
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
-                    Patient Name
-                  </label>
-                  <input
-                    type="text"
-                    value={patientName}
-                    onChange={(e) => setPatientName(e.target.value)}
-                    placeholder="Walk-in Customer"
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
-                    Patient Phone
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={15}
-                    value={patientPhone}
-                    onChange={(e) => setPatientPhone(e.target.value)}
-                    placeholder="Optional contact no."
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
-                    Prescribing Doctor Name
-                  </label>
-                  <input
-                    type="text"
-                    value={doctorName}
-                    onChange={(e) => setDoctorName(e.target.value)}
-                    placeholder="From paper prescription / parchi"
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
-                    Prescription Ref / Date
-                  </label>
-                  <input
-                    type="text"
-                    value={prescriptionRef}
-                    onChange={(e) => setPrescriptionRef(e.target.value)}
-                    placeholder="Optional Rx reference"
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2"
-                  />
-                </div>
-              </div>
+              {/* Fixed Patient Details + Floating Search Picker */}
+              <div className="shrink-0 overflow-visible px-6 pt-4 pb-3 space-y-3 relative z-30">
+                {modalErrorMsg && (
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                    <div className="flex items-center gap-1.5">
+                      <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                      <span>{modalErrorMsg}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setModalErrorMsg(null)}
+                      className="text-rose-500 hover:text-rose-800"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
 
-              {/* Medicine Picker */}
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
-                <div className="relative">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="text"
-                    value={medSearch}
-                    onChange={(e) => setMedSearch(e.target.value)}
-                    placeholder="Search in-stock medicines by name, salt, or batch..."
-                    className="w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 py-2 text-xs"
-                  />
-                </div>
-
-                <div className="max-h-40 overflow-y-auto divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
-                  {sellableInventory.length === 0 ? (
-                    <p className="p-3 text-center text-slate-500">
-                      No matching non-expired in-stock batches available.
-                    </p>
-                  ) : (
-                    sellableInventory.slice(0, 20).map((inv) => {
-                      const ups = Math.max(1, Number(inv.unitsPerStrip) || 1);
-                      return (
-                        <div
-                          key={inv.id}
-                          className="flex items-center justify-between gap-3 px-3 py-2 hover:bg-emerald-50/40"
-                        >
-                          <div className="min-w-0">
-                            <p className="font-semibold text-slate-900 truncate">
-                              {inv.name}{" "}
-                              <span className="font-normal text-slate-500">
-                                {inv.salt ? `(${inv.salt})` : ""}
-                              </span>
-                            </p>
-                            <p className="text-[11px] text-slate-500">
-                              Batch: {inv.batchNumber || "—"} · Exp:{" "}
-                              {formatShortDate(inv.expiryDate)} · Stock:{" "}
-                              <strong>{inv.stock} units</strong>
-                              {ups > 1 ? ` (${ups}/pack)` : ""}
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-3 shrink-0">
-                            <span className="font-bold text-slate-800 tabular-nums">
-                              {formatInr(inv.sellingPrice)}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => addToCart(inv)}
-                              className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700"
-                            >
-                              + Add
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-
-              {/* Cart Items */}
-              <div className="overflow-hidden rounded-xl border border-slate-200">
-                <table className="w-full text-left">
-                  <thead className="bg-slate-50 text-[11px] font-semibold uppercase text-slate-600">
-                    <tr>
-                      <th className="px-3 py-2">Medicine & Batch</th>
-                      <th className="px-3 py-2">Sell By</th>
-                      <th className="px-3 py-2">Qty</th>
-                      <th className="px-3 py-2">Rate</th>
-                      <th className="px-3 py-2 text-right">Amount</th>
-                      <th className="px-3 py-2 text-right">Del</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {cart.length === 0 ? (
-                      <tr>
-                        <td
-                          colSpan={6}
-                          className="py-8 text-center text-slate-500"
-                        >
-                          Select medicines above to build the prescription bill.
-                        </td>
-                      </tr>
-                    ) : (
-                      cart.map((c, idx) => {
-                        const rate =
-                          c.billingUnit === "PACK" && c.unitsPerStrip > 1
-                            ? c.sellingPrice
-                            : c.sellingPrice / Math.max(1, c.unitsPerStrip);
-                        const mult =
-                          c.billingUnit === "PACK" && c.unitsPerStrip > 1
-                            ? c.unitsPerStrip
-                            : 1;
-                        const maxQty = Math.max(
-                          1,
-                          Math.floor(c.availableUnits / mult)
-                        );
-                        return (
-                          <tr key={c.inventoryId}>
-                            <td className="px-3 py-2">
-                              <p className="font-semibold text-slate-900">
-                                {c.name}
-                              </p>
-                              <p className="text-[11px] text-slate-500">
-                                Batch {c.batchNumber || "—"} · Avail:{" "}
-                                {c.availableUnits} units
-                              </p>
-                            </td>
-                            <td className="px-3 py-2">
-                              {c.unitsPerStrip > 1 ? (
-                                <select
-                                  value={c.billingUnit}
-                                  onChange={(e) => {
-                                    const nextUnit = e.target.value as
-                                      | "PACK"
-                                      | "LOOSE";
-                                    setCart((prev) =>
-                                      prev.map((row, rIdx) =>
-                                        rIdx === idx
-                                          ? {
-                                              ...row,
-                                              billingUnit: nextUnit,
-                                              qty: 1,
-                                            }
-                                          : row
-                                      )
-                                    );
-                                  }}
-                                  className="rounded border border-slate-200 bg-white px-2 py-1"
-                                >
-                                  <option value="PACK">
-                                    Pack ({c.unitsPerStrip})
-                                  </option>
-                                  <option value="LOOSE">
-                                    Loose ({c.unit})
-                                  </option>
-                                </select>
-                              ) : (
-                                <span className="text-slate-600">{c.unit}</span>
-                              )}
-                            </td>
-                            <td className="px-3 py-2">
-                              <input
-                                type="number"
-                                min={1}
-                                max={maxQty}
-                                value={c.qty}
-                                onChange={(e) => {
-                                  const next = Math.max(
-                                    1,
-                                    Math.min(maxQty, Number(e.target.value) || 1)
-                                  );
-                                  setCart((prev) =>
-                                    prev.map((row, rIdx) =>
-                                      rIdx === idx ? { ...row, qty: next } : row
-                                    )
-                                  );
-                                }}
-                                className="w-16 rounded border border-slate-200 px-2 py-1 text-center tabular-nums"
-                              />
-                            </td>
-                            <td className="px-3 py-2 tabular-nums">
-                              {formatInr(rate)}
-                            </td>
-                            <td className="px-3 py-2 text-right font-semibold tabular-nums">
-                              {formatInr(rate * c.qty)}
-                            </td>
-                            <td className="px-3 py-2 text-right">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setCart((prev) =>
-                                    prev.filter((_, rIdx) => rIdx !== idx)
-                                  )
-                                }
-                                className="p-1 text-rose-600 hover:bg-rose-50 rounded"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Payment & Totals Summary */}
-              <div className="grid gap-4 sm:grid-cols-2 rounded-xl border border-slate-200 bg-slate-50 p-4">
-                <div className="grid grid-cols-2 gap-3">
+                {/* Patient & Prescription Details */}
+                <div className="grid gap-2.5 grid-cols-2 lg:grid-cols-4">
                   <div>
                     <label className="block font-semibold text-slate-700 mb-1">
-                      Payment Mode
+                      Patient Name
                     </label>
-                    <select
-                      value={paymentMode}
-                      onChange={(e) =>
-                        setPaymentMode(
-                          e.target.value as "CASH" | "UPI" | "CARD" | "ONLINE"
-                        )
-                      }
-                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 font-semibold"
-                    >
-                      <option value="CASH">CASH</option>
-                      <option value="UPI">UPI</option>
-                      <option value="CARD">CARD</option>
-                      <option value="ONLINE">ONLINE</option>
-                    </select>
+                    <input
+                      type="text"
+                      value={patientName}
+                      onChange={(e) => setPatientName(e.target.value)}
+                      placeholder="Walk-in Customer"
+                      className="w-full rounded-lg border border-slate-200 px-3 py-2"
+                    />
                   </div>
                   <div>
                     <label className="block font-semibold text-slate-700 mb-1">
-                      Discount (%)
+                      Patient Phone
                     </label>
                     <input
-                      type="number"
-                      min={0}
-                      max={100}
-                      step="any"
-                      value={discountPercent}
-                      onChange={(e) => setDiscountPercent(e.target.value)}
-                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 tabular-nums"
+                      type="text"
+                      maxLength={15}
+                      value={patientPhone}
+                      onChange={(e) => setPatientPhone(e.target.value)}
+                      placeholder="Optional contact no."
+                      className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">
+                      Prescribing Doctor Name
+                    </label>
+                    <input
+                      type="text"
+                      value={doctorName}
+                      onChange={(e) => setDoctorName(e.target.value)}
+                      placeholder="From paper prescription / parchi"
+                      className="w-full rounded-lg border border-slate-200 px-3 py-2"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">
+                      Prescription Ref / Date
+                    </label>
+                    <input
+                      type="text"
+                      value={prescriptionRef}
+                      onChange={(e) => setPrescriptionRef(e.target.value)}
+                      placeholder="Optional Rx reference"
+                      className="w-full rounded-lg border border-slate-200 px-3 py-2"
                     />
                   </div>
                 </div>
 
-                <div className="space-y-1 text-right tabular-nums">
-                  <p className="text-slate-600">
-                    Subtotal: <strong>{formatInr(billCalculations.subtotal)}</strong>
-                  </p>
-                  {billCalculations.discountAmount > 0 && (
-                    <p className="text-rose-600">
-                      Discount ({discountPercent}%): -
-                      {formatInr(billCalculations.discountAmount)}
-                    </p>
-                  )}
-                  <p className="text-[11px] text-slate-500">
-                    Incl. Taxable {formatInr(billCalculations.taxableAmount)} · CGST{" "}
-                    {formatInr(billCalculations.cgstAmount)} · SGST{" "}
-                    {formatInr(billCalculations.sgstAmount)}
-                  </p>
-                  <p className="text-lg font-bold text-slate-900">
-                    Grand Total: {formatInr(billCalculations.grandTotal)}
-                  </p>
+                {/* Collapsible Floating Medicine Search Picker */}
+                <div
+                  ref={searchWrapperRef}
+                  className="relative overflow-visible"
+                >
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="text"
+                      value={medSearch}
+                      onFocus={() => setSearchOpen(true)}
+                      onChange={(e) => {
+                        setMedSearch(e.target.value);
+                        setSearchOpen(true);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Escape") {
+                          e.stopPropagation();
+                          setSearchOpen(false);
+                        }
+                      }}
+                      placeholder="Search in-stock medicines by name, salt, or batch to add to bill..."
+                      className="w-full rounded-xl border border-slate-300 bg-slate-50/70 pl-9 pr-9 py-2.5 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+                    />
+                    {medSearch && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMedSearch("");
+                          setSearchOpen(false);
+                        }}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                        aria-label="Clear medicine search"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  {searchOpen && (
+                      <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-56 overflow-y-auto divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white shadow-lg">
+                        {sellableInventory.length === 0 ? (
+                          <p className="p-3.5 text-center text-slate-500">
+                            No matching non-expired in-stock batches available.
+                          </p>
+                        ) : (
+                          sellableInventory.slice(0, 25).map((inv) => {
+                            const ups = Math.max(
+                              1,
+                              Number(inv.unitsPerStrip) || 1
+                            );
+                            return (
+                              <div
+                                key={inv.id}
+                                className="flex items-center justify-between gap-3 px-3.5 py-2.5 hover:bg-emerald-50/60"
+                              >
+                                <div className="min-w-0">
+                                  <p className="font-semibold text-slate-900 truncate">
+                                    {inv.name}{" "}
+                                    {inv.salt ? (
+                                      <span className="font-normal text-slate-500">
+                                        ({inv.salt})
+                                      </span>
+                                    ) : null}
+                                  </p>
+                                  <p className="text-[11px] text-slate-500">
+                                    Batch:{" "}
+                                    <span className="font-mono">
+                                      {inv.batchNumber || "—"}
+                                    </span>{" "}
+                                    · Exp: {formatShortDate(inv.expiryDate)} ·
+                                    Stock: <strong>{inv.stock} units</strong>
+                                    {ups > 1 ? ` (${ups}/pack)` : ""}
+                                  </p>
+                                </div>
+                                <div className="flex items-center gap-3 shrink-0">
+                                  <span className="font-bold text-slate-800 tabular-nums">
+                                    {formatInr(inv.sellingPrice)}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => addToCart(inv)}
+                                    className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700"
+                                  >
+                                    + Add
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+                    )}
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setBillingModalOpen(false)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 font-semibold text-slate-700"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingBill || cart.length === 0}
-                  className="btn-pharma-primary"
-                >
-                  {submittingBill ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <IndianRupee className="h-4 w-4" />
+              {/* Always-Visible Added Medicines / Bill Items Table */}
+              <div className="min-h-0 flex-1 overflow-y-auto px-6 py-2">
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                    Added Medicines / Bill Items ({cart.length})
+                  </span>
+                  {cart.length > 0 && (
+                    <span className="text-[11px] text-slate-500 tabular-nums">
+                      Total items:{" "}
+                      {cart.reduce((s, r) => s + parseDraftQty(r.qtyInput), 0)}
+                    </span>
                   )}
-                  Generate &amp; Print Bill
-                </button>
+                </div>
+
+                <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                  <table className="w-full text-left">
+                    <thead className="sticky top-0 border-b border-slate-200 bg-slate-50 text-[10.5px] font-semibold uppercase text-slate-600">
+                      <tr>
+                        <th className="px-3 py-2">Medicine Name</th>
+                        <th className="px-3 py-2">Batch</th>
+                        <th className="px-3 py-2">Expiry</th>
+                        <th className="px-3 py-2">Available Stock</th>
+                        <th className="px-3 py-2">Qty</th>
+                        <th className="px-3 py-2 text-right">Unit Price</th>
+                        <th className="px-3 py-2 text-right">GST %</th>
+                        <th className="px-3 py-2 text-right">Line Total</th>
+                        <th className="px-3 py-2 text-right">Remove</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {cart.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={9}
+                            className="px-4 py-8 text-center text-slate-500"
+                          >
+                            No medicines added yet — search above to add batches
+                          </td>
+                        </tr>
+                      ) : (
+                        cart.map((c, idx) => {
+                          const rate =
+                            c.billingUnit === "PACK" && c.unitsPerStrip > 1
+                              ? c.sellingPrice
+                              : c.sellingPrice / Math.max(1, c.unitsPerStrip);
+                          const mult =
+                            c.billingUnit === "PACK" && c.unitsPerStrip > 1
+                              ? c.unitsPerStrip
+                              : 1;
+                          const maxQty = Math.floor(c.availableUnits / mult);
+                          const parsedQty = parseDraftQty(c.qtyInput);
+                          const isBlankOrZero =
+                            c.qtyInput.trim() === "" || parsedQty <= 0;
+                          const exceedsStock = parsedQty > maxQty;
+                          const showQtyError =
+                            exceedsStock || (submitAttempted && isBlankOrZero);
+                          const qtyErrorText = exceedsStock
+                            ? `Max ${maxQty} available`
+                            : "Enter qty";
+                          const gstPct =
+                            (c.cgstPercent || 0) + (c.sgstPercent || 0);
+
+                          return (
+                            <tr key={c.inventoryId} className="hover:bg-slate-50/70">
+                              <td className="px-3 py-2 align-top">
+                                <p className="font-semibold text-slate-900">
+                                  {c.name}
+                                </p>
+                                {c.salt && (
+                                  <p className="text-[10.5px] text-slate-500 truncate max-w-[200px]">
+                                    {c.salt}
+                                  </p>
+                                )}
+                              </td>
+                              <td className="px-3 py-2 align-top font-mono text-slate-700">
+                                {c.batchNumber || "—"}
+                              </td>
+                              <td className="px-3 py-2 align-top text-slate-600 tabular-nums">
+                                {formatShortDate(c.expiryDate)}
+                              </td>
+                              <td className="px-3 py-2 align-top space-y-1">
+                                <span className="block font-semibold text-slate-700 tabular-nums">
+                                  {c.availableUnits} units
+                                </span>
+                                {c.unitsPerStrip > 1 ? (
+                                  <select
+                                    value={c.billingUnit}
+                                    onChange={(e) => {
+                                      const nextUnit = e.target.value as
+                                        | "PACK"
+                                        | "LOOSE";
+                                      setSubmitAttempted(false);
+                                      setModalErrorMsg(null);
+                                      setCart((prev) =>
+                                        prev.map((row, rIdx) =>
+                                          rIdx === idx
+                                            ? {
+                                                ...row,
+                                                billingUnit: nextUnit,
+                                              }
+                                            : row
+                                        )
+                                      );
+                                    }}
+                                    className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px]"
+                                  >
+                                    <option value="PACK">
+                                      Pack ({c.unitsPerStrip})
+                                    </option>
+                                    <option value="LOOSE">
+                                      Loose ({c.unit})
+                                    </option>
+                                  </select>
+                                ) : (
+                                  <span className="text-[10.5px] text-slate-500">
+                                    {c.unit}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="px-3 py-2 align-top">
+                                <div
+                                  className={`inline-flex items-center rounded-lg border bg-white ${
+                                    showQtyError
+                                      ? "border-rose-400 ring-1 ring-rose-200"
+                                      : "border-slate-200"
+                                  }`}
+                                >
+                                  <button
+                                    type="button"
+                                    disabled={parsedQty <= 1}
+                                    onClick={() => stepCartQty(idx, -1, maxQty)}
+                                    className="px-2 py-1 text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+                                    aria-label={`Decrease quantity for ${c.name}`}
+                                  >
+                                    <Minus className="h-3 w-3" />
+                                  </button>
+                                  <input
+                                    ref={(el) => {
+                                      qtyInputRefs.current[c.inventoryId] = el;
+                                    }}
+                                    type="text"
+                                    inputMode="numeric"
+                                    placeholder="Qty"
+                                    value={c.qtyInput}
+                                    onChange={(e) => {
+                                      const next = e.target.value;
+                                      if (!/^\d*$/.test(next)) return;
+                                      setSubmitAttempted(false);
+                                      setModalErrorMsg(null);
+                                      setCart((prev) =>
+                                        prev.map((row, rIdx) =>
+                                          rIdx === idx
+                                            ? { ...row, qtyInput: next }
+                                            : row
+                                        )
+                                      );
+                                    }}
+                                    className="w-14 border-x border-slate-200 py-1 text-center font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 tabular-nums focus:outline-none"
+                                  />
+                                  <button
+                                    type="button"
+                                    disabled={
+                                      maxQty <= 0 || parsedQty >= maxQty
+                                    }
+                                    onClick={() => stepCartQty(idx, 1, maxQty)}
+                                    className="px-2 py-1 text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+                                    aria-label={`Increase quantity for ${c.name}`}
+                                  >
+                                    <Plus className="h-3 w-3" />
+                                  </button>
+                                </div>
+                                {showQtyError && (
+                                  <p className="mt-1 text-[10.5px] font-semibold text-rose-600">
+                                    {qtyErrorText}
+                                  </p>
+                                )}
+                              </td>
+                              <td className="px-3 py-2 align-top text-right tabular-nums">
+                                {formatInr(rate)}
+                              </td>
+                              <td className="px-3 py-2 align-top text-right tabular-nums text-slate-600">
+                                {gstPct}%
+                              </td>
+                              <td className="px-3 py-2 align-top text-right font-semibold tabular-nums text-slate-900">
+                                {formatInr(rate * parsedQty)}
+                              </td>
+                              <td className="px-3 py-2 align-top text-right">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    delete qtyInputRefs.current[c.inventoryId];
+                                    setCart((prev) =>
+                                      prev.filter((_, rIdx) => rIdx !== idx)
+                                    );
+                                  }}
+                                  className="rounded p-1 text-rose-600 hover:bg-rose-50"
+                                  aria-label={`Remove ${c.name}`}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Pinned Payment & Totals Footer */}
+              <div className="shrink-0 border-t border-slate-200 bg-slate-50/80 px-6 py-4 space-y-3 rounded-b-2xl">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        Payment Mode
+                      </label>
+                      <select
+                        value={paymentMode}
+                        onChange={(e) =>
+                          setPaymentMode(
+                            e.target.value as
+                              | "CASH"
+                              | "UPI"
+                              | "CARD"
+                              | "ONLINE"
+                          )
+                        }
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 font-semibold"
+                      >
+                        <option value="CASH">CASH</option>
+                        <option value="UPI">UPI</option>
+                        <option value="CARD">CARD</option>
+                        <option value="ONLINE">ONLINE</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        Discount (%)
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="0"
+                        value={discountInput}
+                        onChange={(e) => {
+                          const next = e.target.value;
+                          if (!/^\d*\.?\d{0,2}$/.test(next)) return;
+                          setModalErrorMsg(null);
+                          setDiscountInput(next);
+                        }}
+                        className={`w-full rounded-lg border bg-white px-3 py-2 tabular-nums placeholder:text-slate-400 focus:outline-none ${
+                          parseDraftDiscount(discountInput) > 100
+                            ? "border-rose-400 ring-1 ring-rose-200"
+                            : "border-slate-200 focus:border-teal-600"
+                        }`}
+                      />
+                      {parseDraftDiscount(discountInput) > 100 && (
+                        <p className="mt-1 text-[10.5px] font-semibold text-rose-600">
+                          Max 100% allowed
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1 text-right tabular-nums">
+                    <p className="text-slate-600">
+                      Subtotal:{" "}
+                      <strong>{formatInr(billCalculations.subtotal)}</strong>
+                    </p>
+                    {billCalculations.discountAmount > 0 && (
+                      <p className="text-rose-600">
+                        Discount (
+                        {Math.min(100, parseDraftDiscount(discountInput))}%): -
+                        {formatInr(billCalculations.discountAmount)}
+                      </p>
+                    )}
+                    <p className="text-[11px] text-slate-500">
+                      Incl. Taxable {formatInr(billCalculations.taxableAmount)} ·
+                      CGST {formatInr(billCalculations.cgstAmount)} · SGST{" "}
+                      {formatInr(billCalculations.sgstAmount)}
+                    </p>
+                    <p className="text-lg font-bold text-slate-900">
+                      Grand Total: {formatInr(billCalculations.grandTotal)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setBillingModalOpen(false)}
+                    className="rounded-xl border border-slate-200 bg-white px-4 py-2 font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submittingBill || cart.length === 0}
+                    className="btn-pharma-primary"
+                  >
+                    {submittingBill ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <IndianRupee className="h-4 w-4" />
+                    )}
+                    Generate &amp; Print Bill
+                  </button>
+                </div>
               </div>
             </form>
           </div>

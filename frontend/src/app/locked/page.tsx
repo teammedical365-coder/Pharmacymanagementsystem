@@ -1,8 +1,18 @@
+import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { AlertTriangle, ArrowLeft, Lock, Phone, ShieldAlert } from "lucide-react";
 import { getRequestTenantContext } from "@/lib/tenant-context";
 import { BrandMark } from "@/components/ui/brand-mark";
 import { StatusBadge } from "@/components/ui/status-badge";
+
+export const metadata: Metadata = {
+  title: "Access Restricted — Medical 365",
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
 
 interface LockedPageProps {
   searchParams: Promise<{
@@ -34,8 +44,19 @@ export default async function LockedPage({ searchParams }: LockedPageProps) {
   const moduleName = pickParam(params.module).trim();
   const querySupportPhone = pickParam(params.supportPhone).trim();
 
+  const headersList = await headers();
+  const pathPortalSlug = (headersList.get("x-portal-path-slug") ?? "").trim();
   const tenantContext = await getRequestTenantContext();
   const { branding, tenant, whiteLabelActive } = tenantContext;
+  const isCustomOrSubHost =
+    Boolean(tenant?.customDomain && tenantContext.host === tenant.customDomain) ||
+    Boolean(
+      tenant?.subdomain && tenantContext.host.startsWith(`${tenant.subdomain}.`)
+    );
+  const returnLoginHref =
+    tenant?.slug && (pathPortalSlug || !isCustomOrSubHost)
+      ? `/${encodeURIComponent(tenant.slug)}/login`
+      : "/login";
 
   const liveTenantStatus =
     scope === "tenant" && tenant && tenant.status !== "ACTIVE"
@@ -152,7 +173,7 @@ export default async function LockedPage({ searchParams }: LockedPageProps) {
 
         <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5">
           <Link
-            href="/login"
+            href={returnLoginHref}
             className="med-btn-primary !w-auto !py-2.5 !px-4 !text-xs !rounded-xl"
           >
             <ArrowLeft className="h-3.5 w-3.5" />

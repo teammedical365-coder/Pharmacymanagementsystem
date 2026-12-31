@@ -4,6 +4,7 @@ import { authenticate } from "../middleware/auth.middleware.js";
 import {
   exitImpersonation,
   login,
+  loginSuperAdmin,
   logout,
   me,
 } from "../controllers/auth.controller.js";
@@ -11,6 +12,7 @@ import {
 const router = Router();
 
 router.post("/login", asyncHandler(login));
+router.post("/super-admin/login", asyncHandler(loginSuperAdmin));
 router.post("/logout", asyncHandler(logout));
 router.post(
   "/exit-impersonation",

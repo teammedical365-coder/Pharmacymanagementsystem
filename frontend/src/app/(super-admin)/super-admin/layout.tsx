@@ -1,6 +1,14 @@
 import type { ReactNode } from "react";
+import type { Metadata } from "next";
 import { fetchProtectedBackend, type AccessContext } from "@/lib/auth";
 import { AppShell } from "@/components/layout/app-shell";
+
+export const metadata: Metadata = {
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
 
 interface SuperAdminMePayload {
   access: AccessContext;

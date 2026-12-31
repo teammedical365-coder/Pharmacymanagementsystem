@@ -27,7 +27,6 @@ import { apiFetch } from "@/lib/api-client";
 import {
   getBaseHost,
   getTenantPortalUrl,
-  isVercelRootDomain,
 } from "@/lib/hostname-resolver";
 import { cn } from "@/lib/utils";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -166,7 +165,6 @@ export function TenantsDirectory({
     () => getBaseHost(),
     () => getBaseHost()
   );
-  const isVercelDeployment = isVercelRootDomain(activeBaseHost);
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
@@ -987,11 +985,12 @@ export function TenantsDirectory({
                       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
                           <label className="block text-xs font-medium text-slate-700">
-                            {isVercelDeployment
-                              ? "Portal Identifier / Subdomain *"
-                              : "Portal Subdomain *"}
+                            Portal Identifier / Slug *
                           </label>
                           <div className="mt-1.5 flex items-center rounded-lg border border-slate-200 focus-within:border-[var(--brand-primary)]">
+                            <span className="border-r border-slate-200 bg-slate-50 px-2.5 py-2 font-mono text-[11px] text-slate-500 truncate max-w-[160px]">
+                              {activeBaseHost}/
+                            </span>
                             <input
                               required
                               value={subdomain}
@@ -1002,17 +1001,8 @@ export function TenantsDirectory({
                                 );
                               }}
                               placeholder="healthfirst"
-                              className={`w-full px-3 py-2 font-mono text-xs text-slate-900 focus:outline-none ${
-                                isVercelDeployment
-                                  ? "rounded-lg"
-                                  : "rounded-l-lg"
-                              }`}
+                              className="w-full rounded-r-lg px-3 py-2 font-mono text-xs text-slate-900 focus:outline-none"
                             />
-                            {!isVercelDeployment && (
-                              <span className="border-l border-slate-200 bg-slate-50 px-2.5 py-2 font-mono text-[11px] text-slate-500">
-                                .{activeBaseHost}
-                              </span>
-                            )}
                           </div>
                           <p className="mt-1 truncate font-mono text-[10.5px] text-slate-500">
                             Login URL:{" "}

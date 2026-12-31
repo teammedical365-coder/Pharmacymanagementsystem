@@ -94,6 +94,11 @@ function serializeTenant(doc: {
 
 export function requireAccess(options: RequireAccessOptions) {
   const { allowedRoles, requiredModule, requireActiveBranch = false } = options;
+  const isSuperAdminOnlyGuard =
+    allowedRoles.length === 1 && allowedRoles[0] === "SUPER_ADMIN";
+  const unauthLoginPath = isSuperAdminOnlyGuard
+    ? "/super-admin/login"
+    : "/login";
 
   return async (
     req: Request,
@@ -113,7 +118,7 @@ export function requireAccess(options: RequireAccessOptions) {
           res.status(401).json({
             ok: false,
             error,
-            redirectTo: "/login",
+            redirectTo: unauthLoginPath,
           });
           return;
         }
@@ -135,7 +140,7 @@ export function requireAccess(options: RequireAccessOptions) {
         res.status(401).json({
           ok: false,
           error: "Invalid user identifier in session.",
-          redirectTo: "/login",
+          redirectTo: unauthLoginPath,
         });
         return;
       }
@@ -145,7 +150,7 @@ export function requireAccess(options: RequireAccessOptions) {
         res.status(401).json({
           ok: false,
           error: "User account no longer exists.",
-          redirectTo: "/login",
+          redirectTo: unauthLoginPath,
         });
         return;
       }

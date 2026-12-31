@@ -121,11 +121,14 @@ const cachedBackendGet = cache(
 export async function fetchProtectedBackend<T>(path: string): Promise<T> {
   const cookieStore = await cookies();
   const headersList = await headers();
+  const fallbackLoginPath = path.startsWith("/api/v1/super-admin")
+    ? "/super-admin/login"
+    : "/login";
 
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   const rawCookie = headersList.get("cookie");
   if (!token && !rawCookie?.includes(`${SESSION_COOKIE_NAME}=`)) {
-    redirect("/login");
+    redirect(fallbackLoginPath);
   }
 
   const cookieHeader = rawCookie || cookieStore.toString();
@@ -145,14 +148,14 @@ export async function fetchProtectedBackend<T>(path: string): Promise<T> {
   const payload = result.data as (T & GuardErrorPayload) | null;
 
   if (result.status === 401) {
-    redirect("/login");
+    redirect(fallbackLoginPath);
   }
 
   if (result.status === 403) {
     if (payload?.redirectTo) {
       redirect(payload.redirectTo);
     }
-    redirect("/login");
+    redirect(fallbackLoginPath);
   }
 
   if (!result.ok || !payload) {

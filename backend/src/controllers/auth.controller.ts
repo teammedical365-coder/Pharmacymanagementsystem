@@ -12,6 +12,7 @@ import {
 } from "../utils/jwt.js";
 import {
   getDefaultBranding,
+  parseTenantHost,
   resolveTenantContext,
   serializeTenantBranding,
 } from "../utils/tenant-resolver.js";
@@ -25,6 +26,7 @@ const loginSchema = z.object({
   email: z.string().trim().email("Please enter a valid email address."),
   password: z.string().min(1, "Password is required."),
   tenantSlug: z.string().trim().max(100).optional(),
+  portalMode: z.enum(["super_admin", "tenant"]).optional(),
 });
 
 function getClientIp(req: Request): string {
@@ -42,7 +44,21 @@ function isSecureCookie(req: Request): boolean {
   return process.env.NODE_ENV === "production" && req.secure;
 }
 
-export async function login(req: Request, res: Response) {
+function buildLockedRedirectUrl(
+  params: URLSearchParams,
+  slug?: string | null,
+  usedPathPortal?: boolean
+): string {
+  const basePath =
+    usedPathPortal && slug ? `/${encodeURIComponent(slug)}/locked` : "/locked";
+  return `${basePath}?${params.toString()}`;
+}
+
+async function performPortalLogin(
+  req: Request,
+  res: Response,
+  forcedPortalMode?: "super_admin" | "tenant"
+) {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) {
     const firstIssue = parsed.error.issues[0]?.message ?? "Invalid credentials.";
@@ -50,36 +66,10 @@ export async function login(req: Request, res: Response) {
     return;
   }
 
+  const effectivePortalMode =
+    forcedPortalMode ?? parsed.data.portalMode ?? "tenant";
   const email = parsed.data.email.toLowerCase();
   const password = parsed.data.password;
-
-  await connectDB();
-
-  const user = await User.findOne({ email }).select("+passwordHash");
-  if (!user) {
-    res.status(401).json({ ok: false, error: "Invalid email or password." });
-    return;
-  }
-
-  const passwordMatches = await bcrypt.compare(password, user.passwordHash);
-  if (!passwordMatches) {
-    res.status(401).json({ ok: false, error: "Invalid email or password." });
-    return;
-  }
-
-  if (!user.isActive) {
-    const reason = "This user account has been deactivated by an administrator.";
-    res.status(403).json({
-      ok: false,
-      locked: true,
-      status: "SUSPENDED",
-      error: "Your user account has been deactivated.",
-      redirectTo: `/locked?scope=user&status=SUSPENDED&reason=${encodeURIComponent(
-        reason
-      )}`,
-    });
-    return;
-  }
 
   const tenantHost =
     (typeof req.headers["x-tenant-host"] === "string"
@@ -93,28 +83,92 @@ export async function login(req: Request, res: Response) {
       : undefined;
   const rawTenantSlug = parsed.data.tenantSlug || headerTenantSlug || "";
 
-  const hostContext = await resolveTenantContext({
-    rawHost: tenantHost,
-    rawSlug: rawTenantSlug,
-  });
+  await connectDB();
 
-  if (hostContext.tenantNotFound && user.role !== "SUPER_ADMIN") {
-    res.status(403).json({
-      ok: false,
-      error:
-        "Pharmacy portal was not found or this account is not authorized for it.",
+  let hostContext: Awaited<ReturnType<typeof resolveTenantContext>> | null =
+    null;
+
+  if (effectivePortalMode === "tenant") {
+    hostContext = await resolveTenantContext({
+      rawHost: tenantHost,
+      rawSlug: rawTenantSlug,
     });
+
+    if (!hostContext.tenant) {
+      res.status(403).json({
+        ok: false,
+        error: hostContext.tenantNotFound
+          ? "Pharmacy portal not found. Verify your organization workspace URL."
+          : "No pharmacy workspace selected. Use your pharmacy portal URL (/<slug>/login) to sign in.",
+      });
+      return;
+    }
+  }
+
+  const usedPathPortal =
+    effectivePortalMode === "tenant" &&
+    Boolean(rawTenantSlug) &&
+    parseTenantHost(tenantHost).kind === "root";
+
+  const user = await User.findOne({ email }).select("+passwordHash");
+  if (!user) {
+    res.status(401).json({ ok: false, error: "Invalid email or password." });
     return;
   }
 
-  if (
-    hostContext.tenant &&
-    user.role !== "SUPER_ADMIN" &&
-    user.tenantId?.toString() !== hostContext.tenant.id
-  ) {
+  const passwordMatches = await bcrypt.compare(password, user.passwordHash);
+  if (!passwordMatches) {
+    res.status(401).json({ ok: false, error: "Invalid email or password." });
+    return;
+  }
+
+  if (effectivePortalMode === "super_admin") {
+    if (user.role !== "SUPER_ADMIN") {
+      res.status(403).json({
+        ok: false,
+        error:
+          "Access denied. Pharmacy users must sign in via their organization portal URL.",
+      });
+      return;
+    }
+  } else {
+    if (user.role === "SUPER_ADMIN") {
+      res.status(403).json({
+        ok: false,
+        error:
+          "Super Administrators must sign in at the dedicated Super Admin portal.",
+      });
+      return;
+    }
+    if (
+      !hostContext?.tenant ||
+      user.tenantId?.toString() !== hostContext.tenant.id
+    ) {
+      res.status(403).json({
+        ok: false,
+        error: "This account is not authorized for this pharmacy portal.",
+      });
+      return;
+    }
+  }
+
+  if (!user.isActive) {
+    const reason = "This user account has been deactivated by an administrator.";
+    const params = new URLSearchParams({
+      scope: "user",
+      status: "SUSPENDED",
+      reason,
+    });
     res.status(403).json({
       ok: false,
-      error: "This account is not authorized for this pharmacy domain.",
+      locked: true,
+      status: "SUSPENDED",
+      error: "Your user account has been deactivated.",
+      redirectTo: buildLockedRedirectUrl(
+        params,
+        hostContext?.tenant?.slug,
+        usedPathPortal
+      ),
     });
     return;
   }
@@ -122,14 +176,21 @@ export async function login(req: Request, res: Response) {
   if (user.role !== "SUPER_ADMIN") {
     if (!user.tenantId) {
       const reason = "No pharmacy tenant is linked to this account.";
+      const params = new URLSearchParams({
+        scope: "tenant",
+        status: "LOCKED",
+        reason,
+      });
       res.status(403).json({
         ok: false,
         locked: true,
         status: "LOCKED",
         error: reason,
-        redirectTo: `/locked?scope=tenant&status=LOCKED&reason=${encodeURIComponent(
-          reason
-        )}`,
+        redirectTo: buildLockedRedirectUrl(
+          params,
+          hostContext?.tenant?.slug,
+          usedPathPortal
+        ),
       });
       return;
     }
@@ -137,14 +198,21 @@ export async function login(req: Request, res: Response) {
     const tenant = await Tenant.findById(user.tenantId).lean();
     if (!tenant) {
       const reason = "Pharmacy tenant record could not be located.";
+      const params = new URLSearchParams({
+        scope: "tenant",
+        status: "LOCKED",
+        reason,
+      });
       res.status(403).json({
         ok: false,
         locked: true,
         status: "LOCKED",
         error: "Pharmacy tenant record not found.",
-        redirectTo: `/locked?scope=tenant&status=LOCKED&reason=${encodeURIComponent(
-          reason
-        )}`,
+        redirectTo: buildLockedRedirectUrl(
+          params,
+          hostContext?.tenant?.slug,
+          usedPathPortal
+        ),
       });
       return;
     }
@@ -171,7 +239,11 @@ export async function login(req: Request, res: Response) {
         error:
           tenant.lockReason ??
           `Organization account is currently ${tenant.status.toLowerCase()}.`,
-        redirectTo: `/locked?${params.toString()}`,
+        redirectTo: buildLockedRedirectUrl(
+          params,
+          tenant.slug,
+          usedPathPortal
+        ),
       });
       return;
     }
@@ -195,7 +267,11 @@ export async function login(req: Request, res: Response) {
           lockReason: reason,
           supportPhone: tenant.branding?.supportPhone || null,
           error: reason,
-          redirectTo: `/locked?${params.toString()}`,
+          redirectTo: buildLockedRedirectUrl(
+            params,
+            tenant.slug,
+            usedPathPortal
+          ),
         });
         return;
       }
@@ -226,7 +302,11 @@ export async function login(req: Request, res: Response) {
           lockReason: reason,
           supportPhone: tenant.branding?.supportPhone || null,
           error: reason,
-          redirectTo: `/locked?${params.toString()}`,
+          redirectTo: buildLockedRedirectUrl(
+            params,
+            tenant.slug,
+            usedPathPortal
+          ),
         });
         return;
       }
@@ -247,8 +327,9 @@ export async function login(req: Request, res: Response) {
     metadata: {
       email: user.email,
       role: user.role,
+      portalMode: effectivePortalMode,
       host: tenantHost || "direct",
-      ...(hostContext.tenant ? { tenantSlug: hostContext.tenant.slug } : {}),
+      ...(hostContext?.tenant ? { tenantSlug: hostContext.tenant.slug } : {}),
     },
     ip: getClientIp(req),
   });
@@ -280,6 +361,14 @@ export async function login(req: Request, res: Response) {
       role: user.role,
     },
   });
+}
+
+export async function login(req: Request, res: Response) {
+  return performPortalLogin(req, res);
+}
+
+export async function loginSuperAdmin(req: Request, res: Response) {
+  return performPortalLogin(req, res, "super_admin");
 }
 
 export async function logout(req: Request, res: Response) {
@@ -341,17 +430,43 @@ export async function logout(req: Request, res: Response) {
     });
   }
 
+  let logoutRedirect = "/login";
+  const rawHostForLogout = String(
+    req.headers["x-tenant-host"] ?? req.headers.host ?? ""
+  );
+  const parsedLogoutHost = parseTenantHost(rawHostForLogout);
+
+  if (session?.role === "SUPER_ADMIN" && !session.impersonatedBy) {
+    logoutRedirect = "/super-admin/login";
+  } else if (
+    parsedLogoutHost.kind === "root" &&
+    session?.tenantId &&
+    Types.ObjectId.isValid(session.tenantId)
+  ) {
+    try {
+      await connectDB();
+      const tDoc = await Tenant.findById(session.tenantId)
+        .select("slug")
+        .lean();
+      if (tDoc?.slug) {
+        logoutRedirect = `/${encodeURIComponent(tDoc.slug)}/login`;
+      }
+    } catch {
+      logoutRedirect = "/login";
+    }
+  }
+
   const accept = req.headers.accept ?? "";
   const isJsonClient =
     req.headers["x-requested-with"] === "fetch" ||
     (accept.includes("application/json") && !accept.includes("text/html"));
 
   if (isJsonClient) {
-    res.json({ ok: true, redirectTo: "/login" });
+    res.json({ ok: true, redirectTo: logoutRedirect });
     return;
   }
 
-  res.redirect(303, "/login");
+  res.redirect(303, logoutRedirect);
 }
 
 export async function me(req: Request, res: Response) {

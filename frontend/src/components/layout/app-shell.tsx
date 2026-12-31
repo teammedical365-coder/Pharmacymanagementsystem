@@ -31,6 +31,7 @@ import { cn, getCurrentIndianFiscalYear, getInitials } from "@/lib/utils";
 import { useThemeBranding } from "@/components/providers/theme-provider";
 import { BrandMark } from "@/components/ui/brand-mark";
 import { apiFetch } from "@/lib/api-client";
+import { isSubdomainOrCustomDomainBrowser } from "@/lib/hostname-resolver";
 
 export type ConsoleTier = "SUPER_ADMIN" | "HQ" | "BRANCH";
 
@@ -43,6 +44,7 @@ interface AppShellProps {
   };
   tenant?: {
     name: string;
+    slug?: string;
     subdomain: string;
     plan: string;
     status: string;
@@ -306,19 +308,35 @@ export function AppShell({
 
   async function handleLogout() {
     setLoggingOut(true);
+    let targetRedirect =
+      user.role === "SUPER_ADMIN" && !isImpersonating
+        ? "/super-admin/login"
+        : tenant?.slug && !isSubdomainOrCustomDomainBrowser()
+          ? `/${encodeURIComponent(tenant.slug)}/login`
+          : "/login";
+
     try {
-      await apiFetch("/api/v1/auth/logout", {
-        method: "POST",
-        headers: {
-          "x-requested-with": "fetch",
-          Accept: "application/json",
-        },
-      });
+      const res = await apiFetch<{ ok?: boolean; redirectTo?: string }>(
+        "/api/v1/auth/logout",
+        {
+          method: "POST",
+          headers: {
+            "x-requested-with": "fetch",
+            Accept: "application/json",
+          },
+        }
+      );
+      if (
+        res.data?.redirectTo &&
+        (res.data.redirectTo !== "/login" || targetRedirect === "/login")
+      ) {
+        targetRedirect = res.data.redirectTo;
+      }
     } catch {
-      // Redirect to /login regardless
+      // Fallback computed above handles offline/network cases cleanly
     }
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.assign("/login");
+
+    window.location.assign(targetRedirect);
   }
 
   async function handleExitImpersonation() {
