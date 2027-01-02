@@ -10,6 +10,7 @@ import superAdminRoutes from "./routes/super-admin.routes.js";
 import pharmacyRoutes from "./routes/pharmacy.routes.js";
 import masterRoutes from "./routes/master.routes.js";
 import stockTransferRoutes from "./routes/stock-transfer.routes.js";
+import websiteSyncRoutes from "./routes/website-sync.routes.js";
 import { errorHandler, notFoundHandler } from "./middleware/error.middleware.js";
 
 export function createApp() {
@@ -60,6 +61,7 @@ export function createApp() {
   app.use("/api/v1/pharmacy", pharmacyRoutes);
   app.use("/api/v1/master", masterRoutes);
   app.use("/api/v1/stock-transfers", stockTransferRoutes);
+  app.use("/api/v1/website-sync", websiteSyncRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

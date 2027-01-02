@@ -20,6 +20,17 @@ import {
   updateTenantSubscription,
   updateTenantUser,
 } from "../controllers/super-admin.controller.js";
+import {
+  downloadSuperAdminWebsiteSyncFile,
+  getSuperAdminWebsiteSyncConfig,
+  getSuperAdminWebsiteSyncLogs,
+  previewSuperAdminWebsiteSync,
+  publishSuperAdminWebsiteSync,
+  retryFailedSuperAdminWebsiteSyncRun,
+  rotateSuperAdminWebsiteSyncSecret,
+  testSuperAdminWebsiteSync,
+  updateSuperAdminWebsiteSyncConfig,
+} from "../controllers/website-sync.controller.js";
 
 const router = Router();
 
@@ -55,5 +66,42 @@ router.post("/tenants/:tenantId/users", asyncHandler(createTenantUser));
 router.patch("/tenants/:tenantId/users/:userId", asyncHandler(updateTenantUser));
 
 router.post("/impersonate", asyncHandler(startImpersonation));
+
+router.get(
+  "/tenants/:tenantId/website-sync/config",
+  asyncHandler(getSuperAdminWebsiteSyncConfig)
+);
+router.put(
+  "/tenants/:tenantId/website-sync/config",
+  asyncHandler(updateSuperAdminWebsiteSyncConfig)
+);
+router.post(
+  "/tenants/:tenantId/website-sync/rotate-secret",
+  asyncHandler(rotateSuperAdminWebsiteSyncSecret)
+);
+router.post(
+  "/tenants/:tenantId/website-sync/test",
+  asyncHandler(testSuperAdminWebsiteSync)
+);
+router.get(
+  "/tenants/:tenantId/website-sync/preview",
+  asyncHandler(previewSuperAdminWebsiteSync)
+);
+router.post(
+  "/tenants/:tenantId/website-sync/publish",
+  asyncHandler(publishSuperAdminWebsiteSync)
+);
+router.post(
+  "/tenants/:tenantId/website-sync/runs/:runId/retry-failed",
+  asyncHandler(retryFailedSuperAdminWebsiteSyncRun)
+);
+router.get(
+  "/tenants/:tenantId/website-sync/download",
+  asyncHandler(downloadSuperAdminWebsiteSyncFile)
+);
+router.get(
+  "/tenants/:tenantId/website-sync/logs",
+  asyncHandler(getSuperAdminWebsiteSyncLogs)
+);
 
 export default router;

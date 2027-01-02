@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type ReactNode,
 } from "react";
 import {
   AlertCircle,
@@ -86,7 +87,11 @@ function parseDraftDiscount(raw: string): number {
   return Number.isFinite(num) ? num : 0;
 }
 
-export function PharmacyDashboardBilling() {
+export function PharmacyDashboardBilling({
+  topBanner,
+}: {
+  topBanner?: ReactNode;
+} = {}) {
   const branding = useThemeBranding();
 
   const [loading, setLoading] = useState(true);
@@ -560,6 +565,8 @@ export function PharmacyDashboardBilling() {
           </button>
         </div>
       </div>
+
+      {topBanner}
 
       {errorMsg && (
         <div className="no-print flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">

@@ -4,6 +4,10 @@ import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
 import { createApp } from "./app.js";
 import { connectDB, disconnectDB } from "./config/db.js";
+import {
+  startWebsiteSyncScheduler,
+  stopWebsiteSyncScheduler,
+} from "./services/website-sync-scheduler.js";
 
 const serverDir = path.dirname(fileURLToPath(import.meta.url));
 const cwdEnvLocal = path.resolve(process.cwd(), ".env.local");
@@ -26,6 +30,7 @@ async function start() {
   connectDB()
     .then(() => {
       console.log("[backend] MongoDB connected");
+      startWebsiteSyncScheduler();
     })
     .catch((err) => {
       console.warn(
@@ -36,6 +41,7 @@ async function start() {
 
   const shutdown = async (signal: string) => {
     console.log(`[backend] Received ${signal}, shutting down gracefully...`);
+    stopWebsiteSyncScheduler();
     server.close(async () => {
       await disconnectDB();
       process.exit(0);

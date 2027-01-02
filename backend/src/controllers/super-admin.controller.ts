@@ -1976,6 +1976,9 @@ const TENANT_SCOPED_COLLECTIONS_ON_DELETE = [
   "pharmacybills",
   "vendorreturns",
   "consumptionlogs",
+  "stocktransfers",
+  "websitesyncconfigs",
+  "websitesynclogs",
   "counters",
 ];
 

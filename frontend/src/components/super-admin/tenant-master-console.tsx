@@ -28,6 +28,7 @@ import { BrandMark } from "@/components/ui/brand-mark";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { TenantPortalPill } from "@/components/ui/tenant-portal-pill";
 import { resolveExternalCustomDomain } from "@/lib/hostname-resolver";
+import { WebsiteSyncAdminTab } from "@/components/super-admin/website-sync-admin-tab";
 
 export interface TenantDetailBranch {
   id: string;
@@ -139,7 +140,7 @@ const MODULE_META: Array<{
   },
 ];
 
-type ConsoleTab = "overview" | "outlets" | "branding";
+type ConsoleTab = "overview" | "outlets" | "branding" | "website-sync";
 
 export function TenantMasterConsole({
   initialData,
@@ -954,7 +955,7 @@ export function TenantMasterConsole({
           ) : null}
         </div>
 
-        {/* HMS Multi-Colored Pill Tab Bar (Strictly 3 Tabs) */}
+        {/* HMS Multi-Colored Pill Tab Bar */}
         <div className="cad-tabs-scroll-wrapper">
           {(
             [
@@ -972,6 +973,11 @@ export function TenantMasterConsole({
                 id: "branding",
                 label: "White-Label Branding",
                 theme: "tab-theme-purple",
+              },
+              {
+                id: "website-sync",
+                label: "Website Sync",
+                theme: "tab-theme-teal",
               },
             ] as const
           ).map((tab) => (
@@ -1753,6 +1759,11 @@ export function TenantMasterConsole({
               </div>
             </div>
           </div>
+        ) : null}
+
+        {/* TAB 4: WEBSITE SYNC */}
+        {activeTab === "website-sync" ? (
+          <WebsiteSyncAdminTab tenantId={tenant.id} tenantName={tenant.name} />
         ) : null}
 
         {/* Create / Edit Sub-Outlet Modal */}
